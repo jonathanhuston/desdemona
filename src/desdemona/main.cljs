@@ -10,7 +10,9 @@
 
 (defonce ^:private search
   ;; The worker, made on the first :think and dropped on :cancel-search, and
-  ;; the searches posted to it: search-id → {:posted-at ms :min-ms ms :timer id}.
+  ;; the searches posted to it: search-id → {:posted-at ms :min-ms ms
+  ;; :watchdog id :timer id}. :watchdog runs until the reply arrives; :timer
+  ;; then holds the reply back until :min-ms has passed.
   (atom {:worker nil :pending {}}))
 
 (declare dispatch!)
@@ -21,26 +23,28 @@
 ;; ---------------------------------------------------------------- the worker
 
 (defn- stop-worker!
-  "Terminate the worker and clear every reply timer still waiting."
+  "Terminate the worker and clear every timer still waiting."
   []
   (let [{:keys [worker pending]} @search]
     (some-> worker .terminate)
-    (doseq [{:keys [timer]} (vals pending)]
-      (some-> timer js/clearTimeout))
+    (doseq [{:keys [timer watchdog]} (vals pending)]
+      (some-> timer js/clearTimeout)
+      (some-> watchdog js/clearTimeout))
     (reset! search {:worker nil :pending {}})))
 
 (defn- deliver-reply!
   "Hand a reply to logic no sooner than :min-ms after its request was posted;
   a reply for a search no longer pending is dropped."
   [{:keys [search-id move]}]
-  (when-let [{:keys [posted-at min-ms]} (get-in @search [:pending search-id])]
+  (when-let [{:keys [posted-at min-ms watchdog]} (get-in @search [:pending search-id])]
+    (some-> watchdog js/clearTimeout)
     (let [wait (max 0 (- (+ posted-at min-ms) (js/Date.now)))
           timer (js/setTimeout
                  (fn []
                    (swap! search update :pending dissoc search-id)
                    (dispatch! {:type :computer-move :search-id search-id :move move}))
                  wait)]
-      (swap! search assoc-in [:pending search-id :timer] timer))))
+      (swap! search update-in [:pending search-id] assoc :timer timer :watchdog nil))))
 
 (defn- worker-failed! []
   (let [ids (keys (:pending @search))]
@@ -48,9 +52,18 @@
     (doseq [id ids]
       (dispatch! {:type :search-failed :search-id id}))))
 
+(defn- on-reply!
+  "A reply that cannot be read is a failed worker."
+  [data]
+  (let [reply (try (reader/read-string data) (catch :default _ nil))]
+    (if (map? reply)
+      (deliver-reply! reply)
+      (do (js/console.error "Unreadable reply from the search:" data)
+          (worker-failed!)))))
+
 (defn- start-worker! []
   (let [w (js/Worker. "/js/worker.js")]
-    (.addEventListener w "message" #(deliver-reply! (reader/read-string (.-data %))))
+    (.addEventListener w "message" #(on-reply! (.-data %)))
     (.addEventListener w "error" (fn [e] (.preventDefault e) (worker-failed!)))
     (swap! search assoc :worker w)
     w))
@@ -59,10 +72,17 @@
   "Post a search. If the worker cannot be made or posted to, the search is
   reported as failed, on a later tick so that dispatch! is not re-entered in
   the middle of an effect list."
-  [{:keys [search-id min-ms] :as request}]
+  [{:keys [search-id min-ms budget-ms] :as request}]
   (try
-    (let [w (or (:worker @search) (start-worker!))]
-      (swap! search assoc-in [:pending search-id] {:posted-at (js/Date.now) :min-ms min-ms})
+    (let [w (or (:worker @search) (start-worker!))
+          ;; No reply by the budget + 5 s: the worker is stuck.
+          watchdog (js/setTimeout
+                    #(when (get-in @search [:pending search-id :watchdog])
+                       (js/console.error "The search did not answer in time.")
+                       (worker-failed!))
+                    (+ (or budget-ms 0) 5000))]
+      (swap! search assoc-in [:pending search-id]
+             {:posted-at (js/Date.now) :min-ms min-ms :watchdog watchdog})
       (.postMessage w (pr-str (dissoc request :min-ms))))
     (catch :default e
       (js/console.error "Could not start the search:" e)

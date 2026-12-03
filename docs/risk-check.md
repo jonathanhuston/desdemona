@@ -114,3 +114,37 @@ App identity checked in the bundle: `CFBundleIdentifier` `com.jonathanhuston.des
 - The `.gitignore` line `Icon?` (for the macOS `Icon\r` file) also matched `src-tauri/icons/`
   because `core.ignorecase` is true here, so the generated icons were silently left out of the
   first commit and a fresh clone could not `tauri build`. Fixed with `!src-tauri/icons/` after it.
+
+## Search speed (Task 5)
+
+Date: 2026-12-03, same machine. `best-move` with `standard-eval`, a 1000 ms `stop?`, no depth
+limit, from the opening and from the `dev/shots.mjs` midgame (17 stones, Dark to move). Figures
+are the steadier of three rounds (`dev/desdemona/bench.cljc`; WebKit through `node dev/play.mjs
+bench`, which posts Hard's request to `/js/worker.js` from the page and times it from the post,
+so its nodes/s includes starting the worker).
+
+| Runtime | Opening: depth, nodes/s | Midgame: depth, nodes/s |
+|---|---|---|
+| JVM (`clojure -Srepro`, after warm-up) | 9, ~20,700 | 6, ~24,100 |
+| node, shadow `compile` (dev) | 7, ~7,200 | 5, ~8,700 |
+| node, shadow `release` | 7, ~7,000 | 5, ~8,400 |
+| WebKit worker, dev server (`npm run web`) | 7, ~4,400 | 5, ~5,600 |
+| WebKit worker, release (`dist/` served by `python3 -m http.server`) | 7, ~6,000 | 5, ~6,700 |
+
+The threshold (depth 5 from the opening in a second, release build in WebKit) is met with room
+to spare, so `rules.cljc` was left as it is. Its `play` still runs a full `legal-moves` scan to
+check legality and then computes the flips again: that is the first place to look if a later
+evaluation or variant needs more speed.
+
+How to rerun:
+
+- JVM: `clojure -Srepro -Sdeps '{:paths ["src" "dev" "test"]}' -M -m desdemona.bench`
+- node: `npx shadow-cljs release bench && node out/bench.js` (build `:bench` in `shadow-cljs.edn`)
+- WebKit: `npm run web` then `node dev/play.mjs bench`; for the release build,
+  `npm run build:web`, `python3 -m http.server 8391 -d dist`, `URL=http://localhost:8391 node dev/play.mjs bench`.
+
+`dev/play.mjs` scenario 7 counts `requestAnimationFrame` frames on the page during a Hard think
+to show the page's thread is free while the worker searches: 60 in the second, the same as idle,
+against both the dev server and the release build. One earlier dev-server run counted exactly 30
+(the idle count was not taken that run), so headless WebKit's frame rate itself can halve; the
+check asks for at least 30.

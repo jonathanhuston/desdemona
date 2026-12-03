@@ -8,4 +8,5 @@
          :modules    {:shared {:entries []}
                       :main   {:init-fn desdemona.main/init   :depends-on #{:shared}}
                       :worker {:init-fn desdemona.worker/init :depends-on #{:shared} :web-worker true}}}
-  :test {:target :node-test :output-to "out/node-tests.js"}}}
+  :test  {:target :node-test :output-to "out/node-tests.js"}
+  :bench {:target :node-script :main desdemona.bench/main :output-to "out/bench.js"}}}
