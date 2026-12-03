@@ -137,3 +137,54 @@
         [undo] (filter #(= "Undo" (text %)) (select (view/view s2) :button))]
     (is (logic/can-undo? s2))
     (is (false? (get-in undo [:attrs :disabled])))))
+
+;; ---------------------------------------------------------------- polish
+
+(defn- stone-at [h i]
+  (first (filter #(= i (second (get-in % [:attrs :replicant/key]))) (select h :div "stone"))))
+
+(defn- delay-of [stone]
+  (get-in stone [:attrs :style :transition-delay]))
+
+(deftest flipped-stones-turn-in-sequence
+  (let [[s] (logic/step started {:type :cell-clicked :cell 19})
+        h (view/view s)]
+    (testing "the stone on 27 is one away from 19, so it turns after 60 ms"
+      (is (= [27] (get-in s [:last-move :flipped])))
+      (is (= "60ms" (delay-of (stone-at h 27)))))
+    (testing "the stone just placed is marked last and has no delay"
+      (is (contains? (:classes (stone-at h 19)) "last"))
+      (is (nil? (delay-of (stone-at h 19)))))
+    (testing "stones that did not flip have no delay"
+      (is (nil? (delay-of (stone-at h 28))))
+      (is (nil? (delay-of (stone-at h 35)))))))
+
+(deftest delay-is-the-larger-distance-and-capped
+  (let [s (assoc started
+                 :pos (pos-of ["D.D....." "........" "..L....." "........"
+                               "........" "........" "........" ".......D"] :light)
+                 :last-move {:cell 0 :side :dark :flipped [2 18 63]})
+        h (view/view s)]
+    (is (= "120ms" (delay-of (stone-at h 2))) "two columns away")
+    (is (= "120ms" (delay-of (stone-at h 18))) "two rows and two columns away")
+    (is (= "360ms" (delay-of (stone-at h 63))) "distance 7 is capped at 6"))
+  (testing "no :last-move, no delay (undo, New Game)"
+    (is (every? nil? (map delay-of (select (view/view started) :div "stone"))))))
+
+(deftest new-stones-scale-in
+  (let [stone (stone-at (view/view started) 27)]
+    (is (= {:style {:scale "0"}} (get-in stone [:attrs :replicant/mounting])))))
+
+(deftest cells-are-labelled
+  (let [cells (vec (select (view/view started) :button "cell"))
+        label #(get-in (cells %) [:attrs :aria-label])]
+    (is (= "a8, empty" (label 0)))
+    (is (= "h8, empty" (label 7)))
+    (is (= "d6, empty" (label 19)))
+    (is (= "d5, Light" (label 27)))
+    (is (= "e5, Dark" (label 28)))
+    (is (= "h1, empty" (label 63)))))
+
+(deftest status-is-announced
+  (let [[status] (select (view/view started) :p "status")]
+    (is (= "polite" (get-in status [:attrs :aria-live])))))

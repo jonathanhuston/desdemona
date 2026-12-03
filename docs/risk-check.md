@@ -148,3 +148,56 @@ to show the page's thread is free while the worker searches: 60 in the second, t
 against both the dev server and the release build. One earlier dev-server run counted exactly 30
 (the idle count was not taken that run), so headless WebKit's frame rate itself can halve; the
 check asks for at least 30.
+
+## Polish (Task 6)
+
+Date: 2026-12-03, same machine.
+
+### Playwright's WebKit screenshots ignore backface-visibility
+
+A stone is two faces in a `preserve-3d` disc, the back one hidden with `backface-visibility`.
+`page.screenshot` in Playwright's WebKit (1.65.2, headless or headed) paints the page without
+compositing and ignores `backface-visibility`: both faces paint and the Light face, last in
+the DOM, covers every stone. A lone `rotateY(180deg)` square with `backface-visibility: hidden`
+still shows. WebKit itself is right: `document.elementFromPoint` returns the front face, and a
+**screencast frame** (`page.screencast.start({onFrame})`, the composited page, as the Mac window
+draws it) shows the correct faces. So `dev/shots.mjs` saves screencast frames (1x, JPEG at
+quality 100, converted to PNG with `sips`), and `dev/polish.mjs` checks the faces with
+`elementFromPoint`. Do not go back to `page.screenshot` for anything with stones in it.
+
+### Menu
+
+`core:default` was enough for everything the menu does here (`CheckMenuItem`, check items in
+submenus, `setChecked`, `setEnabled`, `isChecked`, `isEnabled`, predefined Hide, Hide Others,
+Show All, Minimize, Close Window, Quit, `{About: null}`): no permission was added. Predefined
+items are given their text (`About Desdemona`, `Hide Desdemona`, `Quit Desdemona`) because muda
+otherwise names them from the process, which in `tauri dev` is `app`.
+
+Checked from the REPL inside `npm run dev` (route as in "Reading the Tauri web view", with the
+code in a file and `(cljs-eval :app (slurp "file") {:ns 'desdemona.menu})` to avoid quoting):
+`(status)` → `:built`, `(isTauri)` → `true`; after dispatching `:set-level :easy`,
+`:set-player`, `:set-show-legal` and a move, `isChecked`/`isEnabled` on the native items matched
+`menu-state` (Easy checked, Medium and Hard not; Undo enabled), and unchecking Easy natively
+then re-showing put the check back. The prefs written to the dev web view's localStorage were
+put back to the defaults afterwards.
+
+The packaged app removed `desdemona.launches` and `desdemona.worker` from its localStorage on
+its first launch with this build (read from disk as above: the table was empty after quitting).
+
+### For Jonathan to check by eye (Task 6, Step 7)
+
+In `npm run dev` (and, for the last item, the packaged
+`src-tauri/target/release/bundle/macos/Desdemona.app`):
+
+1. Stones turn smoothly and in sequence, nearest first; a new stone grows in; nothing jumps or
+   flashes on New Game or Undo (on Undo the stones turn back all at once).
+2. The window stays responsive while Light thinks on Hard.
+3. The menu bar: **Desdemona** (About Desdemona, Hide Desdemona, Hide Others, Show All, Quit
+   Desdemona), **Game** (New Game ⌘N, Undo ⌘Z, Dark ▸ Human/Computer, Light ▸ Human/Computer,
+   Level ▸ Easy/Medium/Hard, Show Legal Moves ⌘L), **Window** (Minimize, Close Window). No
+   Edit or Help menu.
+4. Every menu item works, and its check mark follows the buttons both ways; choosing the item
+   already checked leaves it checked; Undo is greyed out exactly when the Undo button is.
+5. Cmd+N, Cmd+Z, Cmd+L, and plain N, U, L work (N, U, L also in the browser).
+6. Settings (who plays each side, the level, Show Legal Moves) survive quitting and reopening;
+   the game in progress does not.

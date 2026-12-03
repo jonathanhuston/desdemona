@@ -3,10 +3,42 @@
   events to desdemona.logic/step and carries out the effects it returns."
   (:require [cljs.reader :as reader]
             [desdemona.logic :as logic]
+            [desdemona.menu :as menu]
             [desdemona.view :as view]
             [replicant.dom :as r]))
 
-(defonce ^:private state (atom (logic/init (logic/sanitize-prefs nil))))
+;; ---------------------------------------------------------------- saved settings
+
+(def ^:private prefs-key "desdemona.prefs")
+
+(defonce ^:private storage-warned? (atom false))
+
+(defn- storage-failed!
+  "Log a storage problem, the first one only: the defaults carry on."
+  [message e]
+  (when-not @storage-warned?
+    (reset! storage-warned? true)
+    (js/console.warn message e)))
+
+(defn- read-prefs
+  "The saved prefs, sanitised; anything unreadable gives the defaults. Also
+  drops the two keys the scaffold once wrote."
+  []
+  (try
+    (doseq [k ["desdemona.launches" "desdemona.worker"]]
+      (.removeItem js/localStorage k))
+    (logic/sanitize-prefs (some-> (.getItem js/localStorage prefs-key) reader/read-string))
+    (catch :default e
+      (storage-failed! "Settings could not be read; using the defaults." e)
+      (logic/sanitize-prefs nil))))
+
+(defn- save-prefs! [prefs]
+  (try
+    (.setItem js/localStorage prefs-key (pr-str prefs))
+    (catch :default e
+      (storage-failed! "Settings could not be saved." e))))
+
+(defonce ^:private state (atom (logic/init (read-prefs))))
 
 (defonce ^:private search
   ;; The worker, made on the first :think and dropped on :cancel-search, and
@@ -99,7 +131,7 @@
       :think (think! (first args))
       :cancel-search (stop-worker!)
       :after (let [[ms event] args] (js/setTimeout #(dispatch! event) ms))
-      :save-prefs nil)
+      :save-prefs (save-prefs! (first args)))
     (catch :default e
       (js/console.error (str "Effect " kind " failed:") e))))
 
@@ -111,6 +143,7 @@
   (let [[s fx] (logic/step @state event)]
     (reset! state s)
     (render!)
+    (menu/sync! (logic/menu-state s))
     (run! run-effect! fx)))
 
 (defn load!
@@ -118,11 +151,39 @@
   tools and screenshots."
   [m]
   (swap! state merge m)
-  (render!))
+  (render!)
+  (menu/sync! (logic/menu-state @state)))
+
+;; ---------------------------------------------------------------- keys
+
+(defn- key-event
+  "The event for a plain N, U or L; nil for anything else, for any key with
+  Cmd, Ctrl or Alt (those belong to the menu), and while typing in a field."
+  [e]
+  (when-not (or (.-metaKey e) (.-ctrlKey e) (.-altKey e)
+                (#{"INPUT" "TEXTAREA" "SELECT"} (some-> (.-target e) .-tagName)))
+    (case (some-> (.-key e) .toLowerCase)
+      "n" {:type :new-game}
+      "u" {:type :undo}
+      "l" {:type :set-show-legal :value (not (:show-legal? @state))}
+      nil)))
+
+(defonce ^:private keys-installed
+  ;; One listener for the page's life; it calls through the var, so a hot
+  ;; reload's key-event is the one used.
+  (atom false))
+
+(defn- install-keys! []
+  (when-not @keys-installed
+    (reset! keys-installed true)
+    (.addEventListener js/window "keydown"
+                       #(some-> (key-event %) dispatch!))))
 
 (defn ^:dev/after-load after-load []
   (render!))
 
 (defn init []
   (r/set-dispatch! (fn [_ event] (dispatch! event)))
+  (install-keys!)
+  (menu/build! #(dispatch! %))
   (dispatch! {:type :new-game}))
