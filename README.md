@@ -1,18 +1,22 @@
 # Desdemona
 
-An Othello-style game of Dark and Light stones for the Mac: place a stone so that it brackets a line of your opponent's, and they turn over to your colour. You play against the computer, against another person at the same machine, or watch the computer play itself. It was built to try [Tauri 2](https://v2.tauri.app) as the shell of a Mac app with [ClojureScript](https://clojurescript.org) as the whole of its interface.
+A game of Reversi for the Mac, played with Dark and Light stones: place a stone so that it brackets a line of your opponent's, and they turn over to your colour. You play against the computer, against another person at the same machine, or watch the computer play itself. It was built to try [Tauri 2](https://v2.tauri.app) as the shell of a Mac app with [ClojureScript](https://clojurescript.org) as the whole of its interface.
 
 <img src="docs/screenshots/midgame.png" width="480" alt="The Desdemona window in the middle of a game: Dark and Light stones on a board of dark grey squares, faint dots on the squares Dark may play, the counts above and the buttons below">
 
 ## Getting it running
 
-You need an Apple-silicon Mac with macOS 13.1 or later, and to build it:
+**To play**, download the disk image from the [latest release](https://github.com/jonathanhuston/desdemona/releases/latest), open it, and drag Desdemona to your Applications folder. It needs an Apple-silicon Mac with macOS 13.1 or later and nothing else, and it opens without a security warning, since the app is signed and notarised.
+
+**To run it from source**, you need the same Mac, and:
 
 - Node and npm (developed with Node 26.13 and npm 11.20);
 - a JDK, 21 or later (developed with OpenJDK 27), and the [Clojure CLI](https://clojure.org/guides/install_clojure) (1.12.7);
 - Rust 1.92 or later through rustup (developed with 1.100.1), and Xcode or its command line tools.
 
 ```sh
+git clone https://github.com/jonathanhuston/desdemona.git
+cd desdemona
 npm install
 npm run dev      # the app in its window, with hot reload
 npm run build    # src-tauri/target/release/bundle/macos/Desdemona.app
@@ -107,7 +111,7 @@ xcrun stapler staple Desdemona.dmg
 spctl -a -t open --context context:primary-signature -v Desdemona.dmg
 ```
 
-The dmg is made by hand because Tauri's own dmg step builds the app again and would lose the staple. Version 0.1.0 was released this way on 3 December 2026; the results are in `docs/risk-check.md`, and the image is kept in `release/`, outside git.
+The dmg is made by hand because Tauri's own dmg step builds the app again and would lose the staple. Version 0.1.0 was released this way on 3 December 2026; the results are in `docs/risk-check.md`. The image is not in the repository: it is built into `release/`, which git ignores, and published on the [releases page](https://github.com/jonathanhuston/desdemona/releases).
 
 ## Things worth knowing before changing it
 
@@ -118,6 +122,12 @@ The dmg is made by hand because Tauri's own dmg step builds the app again and wo
 - **A user `~/.clojure/deps.edn` leaks into shadow-cljs**, which runs `clojure` without `-Srepro`. Harmless here; the JVM tests use `-Srepro`.
 - `docs/risk-check.md` records these and everything else found out the hard way.
 
-## History
+## History and credits
 
-Jonathan Huston first wrote the game in [Red](https://www.red-lang.org) in 2019 (begun at the end of 2018), in the sibling folder `../othello`, and rewrote it there in 2026 with a dark theme and a negamax opponent. Desdemona, written in 2026 with Claude, is the same game as an experiment in building a Mac app with Tauri and ClojureScript.
+Jonathan Huston first wrote the game in [Red](https://www.red-lang.org) in 2019 (begun at the end of 2018), as [othello.red](https://github.com/jonathanhuston/othello), and rewrote it there in 2026 with a dark theme and a negamax opponent. Desdemona, written in 2026 using Claude, is the same game as an experiment in building a Mac app with Tauri and ClojureScript. Its search and its table of square weights come from the Red version.
+
+The app is built on [Tauri](https://v2.tauri.app), [ClojureScript](https://clojurescript.org), [shadow-cljs](https://github.com/thheller/shadow-cljs) and [Replicant](https://replicant.fun).
+
+## Licence
+
+Desdemona is released under the [MIT licence](LICENSE).

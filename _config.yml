@@ -1,0 +1,14 @@
+theme: jekyll-theme-hacker
+title: Desdemona
+description: A game of Reversi for the Mac, built with Tauri and ClojureScript
+exclude:
+  - src
+  - test
+  - dev
+  - public
+  - src-tauri
+  - package.json
+  - package-lock.json
+  - deps.edn
+  - shadow-cljs.edn
+  - CLAUDE.md

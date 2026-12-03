@@ -62,7 +62,11 @@ None of these is part of `npm test`.
   "Most stones wins" lives in `logic/status` and `search`, not in `Rules`, so a variant with a
   different winning condition needs more than a `Rules` implementation.
 - The word "Othello" stays out of the app: code, `public/`, `dist/`, the bundle, icon file names.
-- Git on `main`, no remote. Commit messages end with a `Co-Authored-By:` trailer.
+- Git on `main`; `origin` is the public <https://github.com/jonathanhuston/desdemona>. Pushing
+  and publishing a release are Jonathan's call each time: prepare, then ask. Commit messages end
+  with a `Co-Authored-By:` trailer.
+- The repository is public: no credentials, team identifier, certificate hash or home-directory
+  paths in any committed file. In public descriptions the game is "Reversi".
 
 ## Gotchas met so far
 
