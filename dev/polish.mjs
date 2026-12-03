@@ -264,6 +264,60 @@ for (const [n, label, value, expect, warns] of [
   await done(ctx);
 }
 
+// 6. With the dots off nothing gives the legal squares away (no pointer, no
+// hover), and Dark's text is a lighter shade of the stone's brown.
+{
+  console.log("6. Hints only while legal moves are shown; Dark's text");
+  const ctx = await open();
+  const { page } = ctx;
+  const look = () =>
+    page.evaluate(() => {
+      const style = (sel) => getComputedStyle(document.querySelector(sel));
+      return {
+        cursor: style(".cell.target").cursor,
+        target: style(".cell.target").backgroundColor,
+        plain: style(".cell:not(.target)").backgroundColor,
+      };
+    });
+  await page.locator(".cell.target").first().hover();
+  const shown = await look();
+  check(shown.cursor === "pointer" && shown.target !== shown.plain, `dots on: a hovered target has a pointer and a highlight (${shown.cursor})`);
+  await page.keyboard.press("l");
+  await page.locator(".cell.target").first().hover();
+  const hidden = await look();
+  check(hidden.cursor === "default", `dots off: a hovered target keeps the default cursor (${hidden.cursor})`);
+  check(hidden.target === hidden.plain, `dots off: a hovered target looks like any other square (${hidden.target})`);
+  // Colours as sRGB bytes, whatever notation the engine computes them in.
+  const colours = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const g = canvas.getContext("2d");
+    const rgb = (css) => {
+      g.fillStyle = css;
+      g.fillRect(0, 0, 1, 1);
+      return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const el = (sel) => document.querySelector(sel);
+    return {
+      count: rgb(getComputedStyle(el(".count.dark")).color),
+      status: rgb(getComputedStyle(el(".status")).color),
+      disc: rgb(getComputedStyle(el(".count.dark"), "::before").backgroundColor),
+      face: rgb(getComputedStyle(el(".face.dark")).backgroundColor),
+    };
+  });
+  const luminance = ([r, g, b]) =>
+    [r, g, b].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const onBlack = (c) => (luminance(c) + 0.05) / 0.05;
+  check(colours.disc.join() === "135,66,31", `the count's disc is the stone colour (${colours.disc})`);
+  check(colours.count.join() === colours.status.join(), `"Dark: 2" and "Dark's turn" share a colour (${colours.count})`);
+  check(onBlack(colours.count) >= 4.5, `Dark's text on black is ${onBlack(colours.count).toFixed(1)}:1 (the stone colour is ${onBlack(colours.disc).toFixed(1)}:1)`);
+  check(colours.count[0] > colours.count[1] && colours.count[1] > colours.count[2], "and is still a brown (red > green > blue)");
+  await page.locator(".cell.target").first().click();
+  check((await stoneCount(page)) === 5, "a target still takes a click with the dots off");
+  await done(ctx);
+}
+
 await browser.close();
 console.log(failures ? `${failures} check(s) failed` : "all checks passed");
 process.exit(failures ? 1 : 0);

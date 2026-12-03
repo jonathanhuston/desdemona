@@ -26,7 +26,7 @@ An app built without a signing identity is signed only for the Mac that built it
 
 Dark moves first. A move must bracket at least one line of the opponent's stones between the new stone and one already on the board, and every stone so bracketed turns over. A side with no move passes; the game ends when neither side can move, and the side with more stones wins.
 
-- Click a square to play there. With **Show Legal Moves** on, as it is to begin with, a faint dot marks each square you may play.
+- Click a square to play there. With **Show Legal Moves** on, as it is to begin with, a faint dot marks each square you may play. With it off nothing marks them, not even the pointer; a legal square still takes a click.
 - The buttons under the board switch each side between Human and Computer and step the level through Easy, Medium and Hard. Both sides may be Computer.
 - **Easy** searches two plies deep (a move and the reply), **Medium** four, and **Hard** as deep as it gets in a second.
 - **Undo** goes back to your last move, taking back the computer's reply with it, and interrupts the computer if it is still thinking. There is no redo, and no undo when both sides are Computer.

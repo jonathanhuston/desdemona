@@ -75,7 +75,8 @@ Jonathan picked the first.
 - A move must flip at least one stone. A side with no move passes. The game ends when neither
   side can move. Most stones wins; equal counts are a tie.
 - Each side is Human or Computer. Default: Dark Human, Light Computer. Both Computer is allowed.
-- Status line, in the colour of the side it names:
+- Status line, in the colour of the side it names (for Dark, the lighter text shade given
+  under Look):
   - `Dark's turn` / `Light's turn` (a human to move)
   - `Dark is thinking...` (a computer to move)
   - `Dark has no move and must pass`
@@ -87,6 +88,8 @@ Jonathan picked the first.
   computer, with no click and no search. If neither side can move the result shows at once.
 - A computer move appears no sooner than 0.8 s after it was asked for.
 - Legal moves: a faint dot on each square the human to move may play. Switchable; default on.
+  With the dots off nothing marks a legal square, neither pointer nor hover highlight; it still
+  takes a click.
 - Undo: back to the most recent earlier position in which a human had a real move (not a pass).
   It cancels a running search. It does nothing when there is no such position or when both sides
   are Computer. There is no redo.
@@ -102,6 +105,7 @@ Jonathan picked the first.
 |---|---|
 | Light stone, `--cordoba-light` | `#e0c299` (Swift 0.88, 0.76, 0.60) |
 | Dark stone, `--cordoba-dark` | `#87421f` (Swift 0.53, 0.26, 0.12) |
+| Dark's name in text, `--dark-text` | `#a26844`: the Dark stone mixed 30% towards the Light, about 4.6:1 on the page (the stone colour itself is 2.8:1) |
 | Page | `#000000` |
 | Squares | `#262626` |
 | Buttons | `#3c3c3c` |
@@ -238,7 +242,7 @@ packaged app cannot be seen by Claude: Jonathan checks those, told exactly what 
 - No Quit button.
 - A failed search turns that side into a Human player.
 - The game in progress and the window size are not remembered.
-- arm64 only; an icon drawn by Claude (a Light and a Dark disc on a dark tile).
+- arm64 only.
 - The menu is synced by comparing `menu-state`, not by an effect.
 - Git on `main`, local commits per task, no remote.
 - The native menu lives in `menu.cljs`, a second impure namespace beside `main`.
@@ -247,3 +251,9 @@ packaged app cannot be seen by Claude: Jonathan checks those, told exactly what 
 - The flip stagger is capped at six steps, so a move's animation ends within 760 ms.
 - The app requires macOS 13.1 or later.
 - The search stops deepening once a position is solved.
+
+## Confirmed by Jonathan, 3 December 2026
+
+- Dark's text (its count and the status lines that name it) is a little lighter than its stone.
+- With Show Legal Moves off, the hover and pointer hints are hidden too.
+- The icon drawn by Claude (a Dark and a Light disc on a dark tile) stays.

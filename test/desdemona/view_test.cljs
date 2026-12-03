@@ -81,7 +81,13 @@
   (let [h (view/view (assoc started :show-legal? false))]
     (is (= 0 (count (select h nil "dot"))))
     (testing "targets stay clickable"
-      (is (= 4 (count (select h :button "cell" "target")))))))
+      (is (= 4 (count (select h :button "cell" "target")))))
+    (testing "the board gives no hint: no pointer or hover styling without the class"
+      (is (= 1 (count (select h :div "board"))))
+      (is (= 0 (count (select h :div "board" "hints")))))))
+
+(deftest the-board-hints-when-legal-moves-shown
+  (is (= 1 (count (select (view/view started) :div "board" "hints")))))
 
 (deftest cell-handler-is-an-event-map
   (let [cell (nth (select (view/view started) :button "cell") 19)]

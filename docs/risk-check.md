@@ -251,13 +251,13 @@ Date: 2026-12-03, same machine, same identity and command, after the final revie
 
 Nothing here has been seen by a person yet.
 
-**First, a question for Jonathan rather than a check:** the Dark side's text (the count and every
-status line that names Dark: "Dark's turn", "Dark has no move and must pass", "Dark wins ...") is
-`#87421f` on `#000000`, about 2.8:1. Should the text be a lighter shade of the same brown, the
-stone colour staying as it is? (`docs/screenshots/midgame.png` and `pass.png` show it.) Nothing
-has been changed while this is open.
+**Answered by Jonathan on 3 December 2026** (the questions that stood here): Dark's text is now a
+lighter shade of its stone (`--dark-text`, `#a26844`, about 4.6:1 on black where the stone colour
+was 2.8:1); with Show Legal Moves off a legal square shows no pointer and no hover highlight; and
+the icon stays as drawn. All three are checked in WebKit by `dev/polish.mjs` section 6 and visible
+in the retaken screenshots. They still want a look in the real window like everything below.
 
-Then, in this order:
+In this order:
 
 1. **The icon.** `src-tauri/icons/icon.png`, then the signed app in Finder and in the Dock
    (`open src-tauri/target/release/bundle/macos/Desdemona.app`): a Dark and a Light stone on a

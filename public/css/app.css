@@ -1,6 +1,9 @@
 :root {
   --cordoba-light: #e0c299;
   --cordoba-dark: #87421f;
+  /* Dark's name in text: the stone colour is too dim to read on black (2.8:1),
+     so text takes a lighter shade of the same brown (about 4.6:1). */
+  --dark-text: color-mix(in srgb, var(--cordoba-dark), var(--cordoba-light) 30%);
   --page: #000000;
   --square: #262626;
   --button: #3c3c3c;
@@ -78,7 +81,7 @@ html, body {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
 }
 
-.count.dark { color: var(--cordoba-dark); }
+.count.dark { color: var(--dark-text); }
 .count.dark::before { background: var(--cordoba-dark); }
 .count.light { color: var(--cordoba-light); }
 .count.light::before { background: var(--cordoba-light); }
@@ -114,8 +117,10 @@ html, body {
 
 .cell:focus { outline: none; }
 .cell:focus-visible { outline: 2px solid color-mix(in srgb, var(--text) 50%, transparent); outline-offset: -2px; }
-.cell.target { cursor: pointer; }
-.cell.target:hover { background: color-mix(in srgb, var(--square), var(--text) 9%); }
+/* Only while legal moves are shown (.hints on the board): with the dots off,
+   the pointer and the hover must not give the legal squares away. */
+.board.hints .cell.target { cursor: pointer; }
+.board.hints .cell.target:hover { background: color-mix(in srgb, var(--square), var(--text) 9%); }
 
 .dot {
   position: absolute;
@@ -202,7 +207,7 @@ html, body {
   color: var(--text);
 }
 
-.status.dark { color: var(--cordoba-dark); }
+.status.dark { color: var(--dark-text); }
 .status.light { color: var(--cordoba-light); }
 
 /* ---------------------------------------------------------------- controls */

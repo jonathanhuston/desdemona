@@ -54,9 +54,15 @@
      (when (and target? show-legal?) [:span.dot])
      (when side (stone game-id i side last-move))]))
 
-(defn- board [s]
+(defn- board
+  "`hints` is on the board only while legal moves are shown: the pointer and
+  hover styling of a target hang off it, so with the dots off nothing gives
+  the legal squares away. Targets stay clickable either way."
+  [s]
   (let [targets (logic/targets s)]
-    (into [:div.board] (map #(cell s targets %)) (range 64))))
+    (into [:div.board {:class [(when (:show-legal? s) "hints")]}]
+          (map #(cell s targets %))
+          (range 64))))
 
 (defn- counts [s]
   (let [{:keys [dark light]} (logic/counts s)]
