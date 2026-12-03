@@ -2,7 +2,7 @@
   "How deep the search gets in a time budget. Not part of npm test.
 
   JVM:  clojure -Srepro -Sdeps '{:paths [\"src\" \"dev\" \"test\"]}' -M -m desdemona.bench
-  node: npx shadow-cljs compile bench && node out/bench.js
+  node: npx shadow-cljs release bench && node out/bench.js
   WebKit (through the worker): node dev/play.mjs bench"
   (:require [desdemona.boards :as b]
             [desdemona.rules :as r]

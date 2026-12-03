@@ -56,8 +56,11 @@ None of these is part of `npm test`.
 - Every Tauri call sits behind `isTauri()`: the page must keep working in an ordinary browser.
 - No Rust beyond what `tauri init` generated. Do not edit `src-tauri/src/`; check the web side or
   an official plugin first. `core:default` has covered everything so far.
-- A rules variant goes in as a second `Rules` implementation registered in `rules/by-id`, with
-  its own evaluator in `search/evaluator` if needed. The view, logic and shell should not change.
+- A rules variant on the 8 x 8 board touches three places: a second `Rules` implementation
+  registered in `rules/by-id`, an evaluator for it in `search/evaluator` (anything else gets the
+  stone difference), and its id in `logic/default-rules-id`. The view and the shell do not change.
+  "Most stones wins" lives in `logic/status` and `search`, not in `Rules`, so a variant with a
+  different winning condition needs more than a `Rules` implementation.
 - The word "Othello" stays out of the app: code, `public/`, `dist/`, the bundle, icon file names.
 - Git on `main`, no remote. Commit messages end with a `Co-Authored-By:` trailer.
 
@@ -95,7 +98,8 @@ None of these is part of `npm test`.
   An unsigned build skips that step, so it never showed before signing.
 - **The executable is `Contents/MacOS/Desdemona`** (`mainBinaryName` in `tauri.conf.json`); the
   Cargo package is still `app` and `tauri build` renames its binary. In `tauri dev` the process
-  has been called `app` (why `menu.cljs` names its About, Hide and Quit items); match processes
-  on `Desdemona.app` or `Desdemona`, not on `app`.
+  was called `app` before `mainBinaryName` was set (why `menu.cljs` names its About, Hide and
+  Quit items); it has not been re-checked since. Match processes on `Desdemona.app` or
+  `Desdemona`, not on `app`.
 - **The native window and the packaged app cannot be seen from here.** Check what a program can,
   then ask Jonathan to look, saying exactly what to look for.

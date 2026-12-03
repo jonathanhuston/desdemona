@@ -241,3 +241,9 @@ packaged app cannot be seen by Claude: Jonathan checks those, told exactly what 
 - arm64 only; an icon drawn by Claude (a Light and a Dark disc on a dark tile).
 - The menu is synced by comparing `menu-state`, not by an effect.
 - Git on `main`, local commits per task, no remote.
+- The native menu lives in `menu.cljs`, a second impure namespace beside `main`.
+- A third shadow-cljs build, `:bench`, exists for measuring the search.
+- `dev/play.mjs` and `dev/polish.mjs` are scripted WebKit checks outside `npm test`.
+- The flip stagger is capped at six steps, so a move's animation ends within 760 ms.
+- The app requires macOS 13.1 or later.
+- The search stops deepening once a position is solved.

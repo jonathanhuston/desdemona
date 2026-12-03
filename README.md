@@ -54,8 +54,8 @@ Who plays each side, the level and Show Legal Moves are remembered between launc
 | `src/desdemona/search.cljc` | the computer: negamax with alpha-beta pruning, deepened one ply at a time, after the search in the Red version (see History) |
 | `src/desdemona/logic.cljc` | everything the app does, as one pure function from a state and an event to a new state and a list of effects |
 | `src/desdemona/view.cljs` | the page as a pure function of the state, rendered by [Replicant](https://replicant.fun) |
-| `src/desdemona/main.cljs` | the only impure part of the page: the state, rendering, effects, keys, saved settings |
-| `src/desdemona/menu.cljs` | the native menu, built from JavaScript when the page runs inside Tauri |
+| `src/desdemona/main.cljs` | with `menu`, one of the two impure parts of the page: the state, rendering, effects, keys, saved settings |
+| `src/desdemona/menu.cljs` | the other impure part: the native menu, built from JavaScript when the page runs inside Tauri |
 | `src/desdemona/worker.cljs` | a Web Worker that runs the search, so the window stays live while the computer thinks |
 
 Effects are data: start a search, cancel it, save the settings, send an event after so many milliseconds. `main` carries them out, so every rule of play, from the pass notice to undo during a search, is tested as a plain function, with time driven by hand.
@@ -68,9 +68,10 @@ Tauri provides the window, the native menu (through its JavaScript API) and the 
 npm test
 ```
 
-This runs the tests of the rules, the search and the logic twice, on the JVM and under node, and the view's tests under node. The page itself is checked in WebKit, the engine of the Mac window, by scripts that need `npm run web` running:
+This runs the tests of the rules, the search and the logic twice, on the JVM and under node, and the view's tests under node. The page itself is checked in WebKit, the engine of the Mac window, by scripts that need `npm run web` running, and Playwright's WebKit installed once with `npx playwright install webkit`:
 
 ```sh
+npx playwright install webkit   # once
 npm run shots           # pictures of scripted positions in docs/screenshots/
 node dev/play.mjs       # plays games by clicking, against the real search
 node dev/polish.mjs     # the flips, the keys and the saved settings

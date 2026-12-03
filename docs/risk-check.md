@@ -8,14 +8,15 @@ shadow-cljs 3.5.15 (ClojureScript 1.12.145, Closure Compiler v20261021),
 `no.cjohansen/replicant` 2026.07.1, Playwright 1.65.2 with its WebKit.
 
 The page tested here is a throwaway (`hello`, `tauri:`, `worker:`, `launches:`, `menu:`);
-`src/desdemona/main.cljs` and `worker.cljs` are replaced in the next task.
+`src/desdemona/main.cljs` and `worker.cljs` are replaced in the next task. *(Superseded: they
+were replaced in Task 4, not Task 2.)*
 
 ## Results
 
 | Check | Result | How it was checked |
 |---|---|---|
 | Step 1. Rust | **Pass** | `cargo -V` → `cargo 1.100.1`; `rustc -vV` → `host: aarch64-apple-darwin`, binary is Mach-O arm64. Needed `--force-non-host` (see notes). |
-| G1. `npm run web`, page in WebKit | **Pass** | `npm run shots` (Playwright WebKit, `dev/shots.mjs`) printed `hello` / `tauri: no` / `worker: pong` / `launches: 1`; `docs/screenshots/scaffold.png` read and shows that text, light grey on black. |
+| G1. `npm run web`, page in WebKit | **Pass** | `npm run shots` (Playwright WebKit, `dev/shots.mjs`) printed `hello` / `tauri: no` / `worker: pong` / `launches: 1`; `docs/screenshots/scaffold.png` read and shows that text, light grey on black. *(Superseded: the screenshot was removed with the throwaway page in Task 4 and is no longer in the repository.)* |
 | G2. `npm run dev` window | **Pass by program; not yet checked by eye** | Rust dev build finished (`Finished dev profile ... in 52.01s`, `Running target/debug/app`), no errors in the log. Page text read from inside the Tauri web view (see "Reading the Tauri web view"): `hello`, `tauri: yes`, `worker: pong`, `launches: 1`, `menu: built`; body computed `rgb(0, 0, 0)` on `rgb(230, 230, 230)`; `window.__TAURI_INTERNALS__` present. **Dark window with no white flash: not yet checked by eye.** |
 | G3. Menus | **Menu built without error; not yet checked by eye** | Same eval showed `menu: built`, i.e. the `Menu.new` ... `setAsAppMenu` promise resolved. **Game menu visible, New Game and Cmd+N showing `menu: new-game`, Cmd+Q quitting: not yet checked by eye.** |
 | G4. `npm run build` | **Pass** | Exit 0; `Finished release profile ... in 1m 28s`; bundle `Desdemona.app (10.10 MiB)`. `find dist -name cljs-runtime` printed nothing. `du -sh dist` → `220K` (`shared.js` 112 KB, `main.js` 91 KB, `worker.js` 146 B, plus `manifest.edn`, html, css). No `devtools` or `figwheel` in `dist/js`. |
@@ -53,7 +54,9 @@ App identity checked in the bundle: `CFBundleIdentifier` `com.jonathanhuston.des
   done). First release build: `1m 28s`. `src-tauri/target/` is 3.0 GB after both.
 - `tauri init` generated a Cargo package called `app`, so the executable inside the bundle is
   `Contents/MacOS/app` and `pgrep Desdemona` does not find it; match on `Desdemona.app` instead.
-  `lib.rs` (as generated) adds `tauri-plugin-log` in debug builds only.
+  *(Superseded in Task 7: `mainBinaryName` makes it `Contents/MacOS/Desdemona`; see "Binary
+  name" and "Launch" under Packaging.)*
+- `lib.rs` (as generated) adds `tauri-plugin-log` in debug builds only.
 
 ### Reading the Tauri web view
 
@@ -107,7 +110,8 @@ App identity checked in the bundle: `CFBundleIdentifier` `com.jonathanhuston.des
 - The About item is `PredefinedMenuItem.new({item: {About: null}})` (not the string `"About"`);
   `Quit` is a string. On macOS the first submenu becomes the app menu whatever its text.
 - `app.security.csp` stays `null` as generated.
-- `dist/js/manifest.edn` (2.6 KB) ships in the bundle; harmless.
+- `dist/js/manifest.edn` (2.6 KB) ships in the bundle; harmless. *(Superseded in the final fix
+  wave: `build:web` now removes it.)*
 
 ### Git
 
@@ -139,7 +143,9 @@ evaluation or variant needs more speed.
 How to rerun:
 
 - JVM: `clojure -Srepro -Sdeps '{:paths ["src" "dev" "test"]}' -M -m desdemona.bench`
-- node: `npx shadow-cljs release bench && node out/bench.js` (build `:bench` in `shadow-cljs.edn`)
+- node: `npx shadow-cljs release bench && node out/bench.js` (build `:bench` in `shadow-cljs.edn`;
+  the same command as in `dev/desdemona/bench.cljc` and `CLAUDE.md`. `compile bench` also runs
+  and gives the dev-build figure in the table.)
 - WebKit: `npm run web` then `node dev/play.mjs bench`; for the release build,
   `npm run build:web`, `python3 -m http.server 8391 -d dist`, `URL=http://localhost:8391 node dev/play.mjs bench`.
 
@@ -226,15 +232,40 @@ no dmg: those wait for Jonathan. Team identifier written `<team>` below.
 `bundle.macOS.minimumSystemVersion` changes `MACOSX_DEPLOYMENT_TARGET`, so the first build after
 setting it recompiled the Rust crates (about a minute, cached after that).
 
+### Rebuilt after the final fix wave
+
+Date: 2026-12-03, same machine, same identity and command, after the final review's fixes.
+
+| Check | Result | How it was checked |
+|---|---|---|
+| `npm test` | **Pass** | JVM: 39 tests, 281 assertions; node: 52 tests, 332 assertions; 0 failures, 0 compiler warnings. |
+| Dev scripted checks | **Pass** | `npm run web`, then `node dev/play.mjs` (59 checks) and `node dev/polish.mjs` (59 checks, including the new 2b: `n` has `defaultPrevented` true, `x` and Cmd+N false, a repeating `u` undoes nothing). |
+| `npm run build:web` | **Pass** | `find dist -type f`: `index.html`, `css/app.css`, `js/shared.js`, `js/main.js`, `js/worker.js`; no `manifest.edn`, no `cljs-runtime`. |
+| Release scripted checks | **Pass** | `dist/` served by `python3 -m http.server 8391`; `URL=http://127.0.0.1:8391 node dev/play.mjs` (59 checks) and `node dev/polish.mjs` (45 checks; section 1, the flip delays, skipped: it needs the dev preload's `window.desdemona`). |
+| Signed build | **Pass** | `PATH="/usr/bin:$PATH" APPLE_SIGNING_IDENTITY="$ID" npm run build`: exit 0 in about 30 s, `Desdemona.app (10.04 MiB)`, Tauri's `Warn skipping app notarization ...` line; `bundle/` holds only `macos/Desdemona.app`. |
+| `codesign` | **Pass** | `--verify --deep --strict -v`: `valid on disk`, `satisfies its Designated Requirement`; `-d --verbose=2`: `flags=0x10000(runtime)`, `Authority=Developer ID Application: Jonathan Huston (<team>)`, a `Timestamp`. |
+| Launch | **Pass by program; not yet checked by eye** | `open`; after 5 s `pgrep` found `.../Desdemona.app/Contents/MacOS/Desdemona`; `osascript -e 'quit app "Desdemona"'` left no process. |
+| "Othello" | **Pass** | `grep -ril othello` over the `.app` and `dist/`; `git grep -n -i othello -- src public src-tauri package.json`: nothing. |
+
 ## Still to be checked by eye
 
-Nothing here has been seen by a person yet. In this order:
+Nothing here has been seen by a person yet.
+
+**First, a question for Jonathan rather than a check:** the Dark side's text (the count and every
+status line that names Dark: "Dark's turn", "Dark has no move and must pass", "Dark wins ...") is
+`#87421f` on `#000000`, about 2.8:1. Should the text be a lighter shade of the same brown, the
+stone colour staying as it is? (`docs/screenshots/midgame.png` and `pass.png` show it.) Nothing
+has been changed while this is open.
+
+Then, in this order:
 
 1. **The icon.** `src-tauri/icons/icon.png`, then the signed app in Finder and in the Dock
    (`open src-tauri/target/release/bundle/macos/Desdemona.app`): a Dark and a Light stone on a
    dark rounded tile, the right size beside other apps' icons, still two stones at the smallest
    Finder size.
 2. **`npm run dev`.** The window opens dark with no white flash, 720 x 860, titled Desdemona.
+   What the process and the first menu's About item are called now that `mainBinaryName` is set
+   (it was `app` before; `npm run dev` has not been run since).
 3. **Play** (in `npm run dev`): stones turn smoothly and in sequence, nearest first; a new stone
    grows in; nothing jumps or flashes on New Game or Undo (on Undo the stones turn back at once);
    the window stays responsive while Light thinks on Hard; a pass shows its notice for two
@@ -244,11 +275,17 @@ Nothing here has been seen by a person yet. In this order:
    Level ▸ Easy/Medium/Hard, Show Legal Moves ⌘L), **Window** (Minimize, Close Window). No Edit
    or Help menu. Every item works and its check mark follows the buttons both ways; choosing the
    item already checked leaves it checked; Undo is greyed out exactly when the Undo button is.
-5. **Keys:** ⌘N, ⌘Z, ⌘L, and plain N, U, L; ⌘Q quits.
+5. **Keys:** ⌘N, ⌘Z, ⌘L, and plain N, U, L; ⌘Q quits. Plain N, U and L make **no alert sound**
+   (the page now cancels them; before the final fix wave it did not, and the Mac window would
+   probably have beeped).
 6. **The signed app** (`src-tauri/target/release/bundle/macos/Desdemona.app`): the same look and
    menus; About Desdemona shows the icon, version 0.1.0 and `© 2026 Jonathan Huston`; settings
    (who plays each side, the level, Show Legal Moves) survive quitting and reopening, the game in
-   progress does not.
+   progress does not. Right-click the board: does WebKit's own context menu (with Reload)
+   appear? If it does, it can be removed with a `contextmenu` listener in `main`. Then a
+   Computer v Computer game on Hard, left running for a minute with the window minimised or
+   hidden: when it is shown again, no "The computer failed to move" (the 6 s watchdog is a timer
+   on the page racing a worker the system may throttle; it could not be tested from here).
 7. **After notarising and the dmg** (README, Releasing; not done yet): `spctl` accepts both; the
    dmg opens by double-click and shows Desdemona beside an Applications link; the app copied
    from it opens with no Gatekeeper warning and plays a full game.
