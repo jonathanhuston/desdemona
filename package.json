@@ -1,0 +1,23 @@
+{
+  "name": "desdemona",
+  "version": "0.1.0",
+  "description": "A board game of flipping stones for the Mac",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "web": "shadow-cljs watch app",
+    "dev": "tauri dev",
+    "test": "clojure -Srepro -M:test && shadow-cljs compile test && node out/node-tests.js",
+    "build:web": "rm -rf dist && mkdir -p dist && cp public/index.html dist/ && cp -R public/css dist/ && shadow-cljs release app --config-merge '{:output-dir \"dist/js\"}'",
+    "build": "tauri build --bundles app",
+    "shots": "node dev/shots.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0",
+    "playwright": "1.65.2",
+    "shadow-cljs": "3.5.15"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
+  }
+}

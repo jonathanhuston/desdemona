@@ -1,0 +1,10 @@
+html, body {
+  margin: 0;
+  background: #000000;
+  color: #e6e6e6;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+}
+
+#app {
+  padding: 24px;
+}
