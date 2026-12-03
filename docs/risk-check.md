@@ -1,4 +1,4 @@
-# Desdemona risk check (Task 1)
+# Desdemona risk check
 
 Date: 2026-12-02. Machine: macOS 27.2 arm64, Xcode installed, Node 26.13.1, npm 11.20,
 Clojure CLI 1.12.7, OpenJDK 27. Versions installed: rustup 1.29.3 (still an x86_64 binary,
@@ -28,7 +28,7 @@ App identity checked in the bundle: `CFBundleIdentifier` `com.jonathanhuston.des
 `grep -ril othello` over `dist/`, the `.app`, `src/`, `public/`, `package.json` and
 `tauri.conf.json`: nothing.
 
-## For Jonathan to check by eye
+## For Jonathan to check by eye (Task 1; superseded by "Still to be checked by eye" at the end)
 
 1. `npm run dev`: the window opens dark (no white flash) and shows `hello`, `tauri: yes`,
    `worker: pong`, `launches: N`, `menu: built`.
@@ -184,7 +184,7 @@ put back to the defaults afterwards.
 The packaged app removed `desdemona.launches` and `desdemona.worker` from its localStorage on
 its first launch with this build (read from disk as above: the table was empty after quitting).
 
-### For Jonathan to check by eye (Task 6, Step 7)
+### For Jonathan to check by eye (Task 6, Step 7; folded into the list at the end)
 
 In `npm run dev` (and, for the last item, the packaged
 `src-tauri/target/release/bundle/macos/Desdemona.app`):
@@ -201,3 +201,57 @@ In `npm run dev` (and, for the last item, the packaged
 5. Cmd+N, Cmd+Z, Cmd+L, and plain N, U, L work (N, U, L also in the browser).
 6. Settings (who plays each side, the level, Show Legal Moves) survive quitting and reopening;
    the game in progress does not.
+
+## Packaging (Task 7)
+
+Date: 2026-12-03, same machine. Signed with the Developer ID Application identity from the
+keychain (`security find-identity -v -p codesigning` lists exactly one), passed as
+`APPLE_SIGNING_IDENTITY` for the one command; no other `APPLE_*` variable set. Not notarised,
+no dmg: those wait for Jonathan. Team identifier written `<team>` below.
+
+| Check | Result | How it was checked |
+|---|---|---|
+| Icon | **Pass** | `src-tauri/app-icon.svg` (1024 px; 824 px tile, radius 185, a Dark and a Light stone) → `npx tauri icon src-tauri/app-icon.svg`. It also wrote `icons/android/` and `icons/ios/`, deleted; it added `64x64.png`, kept. `icon.png` (512 px) and `32x32.png` read: the two stones are distinct at 32 px. `git status` showed the icons tracked and no `Icon\r`. |
+| Binary name | **Pass** | `mainBinaryName: "Desdemona"` (in the 2.13 schema). Build log: `Built application at: .../target/release/Desdemona`; `Contents/MacOS/` holds only `Desdemona`; `CFBundleExecutable = Desdemona`. Cargo package still `app`; no change to `src-tauri/src/`. |
+| Info.plist | **Pass** | `PlistBuddy -c Print`: `CFBundleIdentifier = com.jonathanhuston.desdemona`, `LSMinimumSystemVersion = 13.1`, `LSApplicationCategoryType = public.app-category.board-games` (from `bundle.category: "BoardGame"`), `CFBundleIconFile = icon.icns`, `NSHumanReadableCopyright = © 2026 Jonathan Huston`, versions `0.1.0`. `shortDescription` does not appear in the plist. |
+| First signed build | **Fail, then fixed** | `Error failed to bundle project: failed to remove extra attributes from app bundle: failed to run xattr: option -r not recognized`. `which -a xattr` → `/opt/anaconda3/bin/xattr` (a Python script) before `/usr/bin/xattr`. Tauri runs `xattr -cr` only when signing, which is why G4's unsigned build never met it. |
+| Signed build | **Pass** | `PATH="/usr/bin:$PATH" APPLE_SIGNING_IDENTITY="$ID" npm run build`: exit 0, no keychain prompt held it up, `Desdemona.app (10.04 MiB)`. Tauri printed: `Warn skipping app notarization, no APPLE_ID & APPLE_PASSWORD & APPLE_TEAM_ID or APPLE_API_KEY & APPLE_API_ISSUER & APPLE_API_KEY_PATH environment variables found`. |
+| `codesign --verify --deep --strict -v` | **Pass** | `valid on disk`, `satisfies its Designated Requirement`. |
+| `codesign -d --verbose=2` | **Pass** | `Identifier=com.jonathanhuston.desdemona`; `flags=0x10000(runtime)` (hardened runtime); `Authority=Developer ID Application: Jonathan Huston (<team>)` → `Developer ID Certification Authority` → `Apple Root CA`; a secure `Timestamp`; `TeamIdentifier=<team>`. |
+| Gatekeeper | **As expected** | `spctl -a -vv` → `rejected`, `source=Unnotarized Developer ID`. Notarising is what turns this into an accept. |
+| Release contents | **Pass** | `find dist -name cljs-runtime`: nothing. `grep -ril othello` over the `.app` and `dist/`: nothing. `du -sh`: app `10M`, `dist` `324K`. |
+| Launch | **Pass by program; not yet checked by eye** | `open` the app; after 5 s `pgrep` found `.../Desdemona.app/Contents/MacOS/Desdemona`; `osascript -e 'quit app "Desdemona"'` left no process. |
+| `npm test` | **Pass** | JVM: 38 tests, 266 assertions; node: 51 tests, 317 assertions; 0 failures. |
+
+`bundle.macOS.minimumSystemVersion` changes `MACOSX_DEPLOYMENT_TARGET`, so the first build after
+setting it recompiled the Rust crates (about a minute, cached after that).
+
+## Still to be checked by eye
+
+Nothing here has been seen by a person yet. In this order:
+
+1. **The icon.** `src-tauri/icons/icon.png`, then the signed app in Finder and in the Dock
+   (`open src-tauri/target/release/bundle/macos/Desdemona.app`): a Dark and a Light stone on a
+   dark rounded tile, the right size beside other apps' icons, still two stones at the smallest
+   Finder size.
+2. **`npm run dev`.** The window opens dark with no white flash, 720 x 860, titled Desdemona.
+3. **Play** (in `npm run dev`): stones turn smoothly and in sequence, nearest first; a new stone
+   grows in; nothing jumps or flashes on New Game or Undo (on Undo the stones turn back at once);
+   the window stays responsive while Light thinks on Hard; a pass shows its notice for two
+   seconds and is then played.
+4. **The menu bar:** **Desdemona** (About Desdemona, Hide Desdemona, Hide Others, Show All, Quit
+   Desdemona), **Game** (New Game ⌘N, Undo ⌘Z, Dark ▸ Human/Computer, Light ▸ Human/Computer,
+   Level ▸ Easy/Medium/Hard, Show Legal Moves ⌘L), **Window** (Minimize, Close Window). No Edit
+   or Help menu. Every item works and its check mark follows the buttons both ways; choosing the
+   item already checked leaves it checked; Undo is greyed out exactly when the Undo button is.
+5. **Keys:** ⌘N, ⌘Z, ⌘L, and plain N, U, L; ⌘Q quits.
+6. **The signed app** (`src-tauri/target/release/bundle/macos/Desdemona.app`): the same look and
+   menus; About Desdemona shows the icon, version 0.1.0 and `© 2026 Jonathan Huston`; settings
+   (who plays each side, the level, Show Legal Moves) survive quitting and reopening, the game in
+   progress does not.
+7. **After notarising and the dmg** (README, Releasing; not done yet): `spctl` accepts both; the
+   dmg opens by double-click and shows Desdemona beside an Applications link; the app copied
+   from it opens with no Gatekeeper warning and plays a full game.
+
+The earlier lists ("For Jonathan to check by eye" under Task 1 and Task 6) are folded into this
+one; Task 1's `hello` page no longer exists.

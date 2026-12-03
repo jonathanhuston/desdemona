@@ -1,184 +1,101 @@
 # Desdemona
 
-An Othello-style board game for the Mac, built with Tauri 2 and ClojureScript.
+A board game of Dark and Light stones for the Mac (Othello-style rules), human against computer,
+built to try Tauri 2 with ClojureScript. The interface is ClojureScript compiled by shadow-cljs and
+rendered with Replicant; Tauri 2 is only the window, the native menu and the bundle. The design is
+`docs/superpowers/specs/2026-12-02-desdemona-design.md`; what was learned on the way is
+`docs/risk-check.md`; the original handoff is `docs/handoff-2026-12-02.md`.
 
-This file is a handoff from a planning chat on 2 December 2026. Nothing in it has been run: when
-it was written, this folder held only this file. Treat the setup details as a sketch to check
-against current documentation, not as tested instructions.
+## Commands
 
-Once the project is scaffolded, cut this file down to what stays true (commands, layout,
-conventions, gotchas) and move the rest into `docs/`.
+```sh
+npm install
+npm run web          # shadow-cljs watch; the page at http://localhost:8280 in any browser
+npm run dev          # tauri dev: the real window, same watch build, hot reload
+npm test             # JVM tests (clojure -Srepro -M:test), then the same tests under node
+npm run build:web    # release ClojureScript into a clean dist/
+npm run build        # build:web, then tauri build --bundles app → src-tauri/target/release/bundle/macos/Desdemona.app
+npm run shots        # screenshots of scripted states into docs/screenshots/ (needs npm run web)
+```
 
-## What Jonathan wants
+Scripted checks, in WebKit through Playwright, against `npm run web` (or `URL=` a server of `dist/`):
 
-- A playable game as a real Mac app: a window you open by double-clicking, human against computer.
-- The reason for the project is to try the Tauri + ClojureScript combination. Where there is a
-  choice, write ClojureScript. Keep Rust to the minimum Tauri needs.
-- He writes Clojure and has built several board games (see "Reference code" below). Tauri is new
-  to him.
+- `node dev/play.mjs`: plays the page by clicking, against the real search (games at each level, undo and New Game mid-search, broken workers)
+  (`node dev/play.mjs bench` times the search in the page's worker).
+- `node dev/polish.mjs`: flip delays, which stone face shows, keys, saved settings.
+- Search speed: `clojure -Srepro -Sdeps '{:paths ["src" "dev" "test"]}' -M -m desdemona.bench`
+  (JVM), `npx shadow-cljs release bench && node out/bench.js` (node).
 
-## The rules are not final
+None of these is part of `npm test`.
 
-Jonathan may want a rules variant of his own, but has not worked one out yet. Do not wait for it
-and do not invent one. Build standard rules first: 8x8 board, the usual four-stone opening, a move
-must flip at least one stone, a player with no move passes, the game ends when neither can move,
-most stones wins.
+## Layout
 
-Keep everything that could vary in the `rules` namespace and behind a small interface (starting
-position, legal moves, the result of a move, when the game ends, the score), so a variant can be
-added later as data or as a second implementation without touching the view or the shell. The
-search should rely only on that interface. Its evaluation will need rethinking for any variant.
+- `src/desdemona/rules.cljc`: the `Rules` protocol, the `standard` rules, `by-id`. Pure.
+- `src/desdemona/search.cljc`: negamax with alpha-beta and iterative deepening; sees only `Rules`. Pure.
+- `src/desdemona/logic.cljc`: `(step state event)` → `[state effects]`, plus prefs and `menu-state`. Pure.
+- `src/desdemona/view.cljs`: state → hiccup for Replicant; handlers are event maps.
+- `src/desdemona/main.cljs`: the state atom, render, dispatch, effects, keys, the worker, saved prefs.
+- `src/desdemona/menu.cljs`: the native menu, built from JavaScript inside Tauri only.
+- `src/desdemona/worker.cljs`: the Web Worker; one search per EDN request.
+- `test/desdemona/`: `*_test.cljc` run on the JVM and under node; `view_test.cljs` under node;
+  `boards.cljc` builds positions from rows of `D`, `L` and `.`.
+- `dev/`: `desdemona/dev.cljs` (dev preload: `window.desdemona.load` and `.dispatch`),
+  `desdemona/bench.cljc`, and the Playwright scripts `shots.mjs`, `play.mjs`, `polish.mjs`.
+- `public/`: `index.html`, `css/app.css`; dev output lands in `public/js/` (ignored).
+- `src-tauri/`: as `tauri init` generated it, plus `app-icon.svg` (source of `icons/`, made with
+  `npx tauri icon src-tauri/app-icon.svg`; delete the `android/` and `ios/` folders it also writes).
+- `docs/`: the design and plan (`superpowers/`), the risk check, screenshots, the old handoff.
 
-Ask him at the start whether he has decided anything since this was written.
+## Conventions
 
-His other projects in this folder went brainstorm, then written spec, then plan, before any code
-(see `../jankwins/docs/superpowers/`). Do the same here.
+- `rules`, `search` and `logic` are `.cljc`, pure, and tested on both the JVM and node. Run
+  `npm test` (both) before every commit.
+- `logic/step` returns `[state effects]`. Time is an effect (`[:after ms event]`); stale replies
+  and timers are dropped by `:search-id`, `:turn-id` and `:game-id`.
+- `main` and `menu` are the only impure namespaces. `view` stays a pure function of the state.
+- Every Tauri call sits behind `isTauri()`: the page must keep working in an ordinary browser.
+- No Rust beyond what `tauri init` generated. Do not edit `src-tauri/src/`; check the web side or
+  an official plugin first. `core:default` has covered everything so far.
+- A rules variant goes in as a second `Rules` implementation registered in `rules/by-id`, with
+  its own evaluator in `search/evaluator` if needed. The view, logic and shell should not change.
+- The word "Othello" stays out of the app: code, `public/`, `dist/`, the bundle, icon file names.
+- Git on `main`, no remote. Commit messages end with a `Co-Authored-By:` trailer.
 
-## Stack
+## Gotchas met so far
 
-Decided:
-
-| Layer | Choice |
-|---|---|
-| Shell | Tauri 2 (2.12 was current in late 2026) |
-| Interface language | ClojureScript, compiled by shadow-cljs |
-| Rust | Only what `tauri init` generates, plus official plugins if needed |
-| App identity | name `Desdemona`, identifier `com.jonathanhuston.desdemona` |
-
-Recommended, open to change:
-
-- **Replicant for rendering.** It turns hiccup into DOM with no React and no dependencies, and
-  event handlers are data. That fits the way his other games are written: state in, view out,
-  everything testable as plain functions. If he would rather have the React ecosystem, the current
-  choices are UIx or Reagent 2 (which supports React 19).
-- **The board as plain DOM and CSS** (a grid of cells, stones as elements). A stone turning over
-  is a natural CSS transform. No canvas unless something needs it.
-- **No Vite.** shadow-cljs does the bundling and serves the dev page itself.
-- **npm** as the package manager, unless he has a preference.
-
-Do not rely on memory for versions or APIs of Tauri, shadow-cljs or Replicant. Look them up.
-
-## Architecture
-
-Follow the shape of `clechecs.ui.logic` and `jankwins.ui`:
-
-- `rules` (`.cljc`): board, legal moves, flipping, passing, end of game, score. Pure.
-- `search` (`.cljc`): the computer opponent. Pure, and bounded by depth or time.
-- `logic` (`.cljc`): one pure function from a state and an event to a new state and a list of
-  effects (start the computer's move, save preferences, and so on).
-- `view` (`.cljs`): a pure function from state to hiccup.
-- `main` (`.cljs`): the only impure part. Holds the state atom, renders, dispatches events,
-  carries out effects, and makes any Tauri calls.
-
-Because the first three are `.cljc`, their tests can run on the JVM with `clojure.test`, which is
-fast and familiar to him. The shipped code is the JavaScript build, so also run the same tests
-under shadow-cljs's node test target before calling a milestone done.
-
-Rust should have almost nothing to do. A board game needs a window, perhaps menus, and saved
-settings. Expect `src-tauri/src/lib.rs` to stay close to what `tauri init` writes. Before adding a
-Rust command, check whether the web side or an official plugin already covers it.
-
-## Setup sketch
-
-Prerequisites on the Mac: a JDK (he has OpenJDK 27) and the Clojure CLI are installed. Node and
-Rust (via rustup) were not checked: run `node -v` and `cargo -V` first. Xcode's command line tools
-are needed for the Rust build.
-
-1. `git init`, `npm init`, add `shadow-cljs` and `@tauri-apps/cli` as dev dependencies and
-   `@tauri-apps/api` as a dependency.
-2. `shadow-cljs.edn` with one `:browser` build, `:dev-http` serving a `public/` folder that holds
-   `index.html`, and source paths from `deps.edn` (`:deps true`) so the JVM tests share them.
-3. `npx tauri init` in this folder. It asks for the app name, window title, where the built web
-   assets are, the dev server URL, and the dev and build commands. Point the dev URL at
-   shadow-cljs's `:dev-http` port.
-4. The four fields that tie the two halves together live in `src-tauri/tauri.conf.json`:
-
-   ```json
-   {
-     "build": {
-       "beforeDevCommand": "npx shadow-cljs watch app",
-       "beforeBuildCommand": "npx shadow-cljs release app",
-       "devUrl": "http://localhost:8280",
-       "frontendDist": "../public"
-     }
-   }
-   ```
-
-5. `npx tauri dev` opens the real window with hot reload. `npx tauri build` makes the `.app` and
-   `.dmg`.
-
-A public example of this combination, with `devUrl` pointing at the shadow-cljs dev server:
-<https://github.com/eduinlight/multiplatform-clojure>.
-
-## Gotchas
-
-- **Tauri 1 answers are everywhere and wrong for Tauri 2.** Version 2 uses `devUrl` and
-  `frontendDist` (not `devPath`, `distDir`), imports `invoke` from `@tauri-apps/api/core` (not
-  `/tauri`), and grants system features through files in `src-tauri/capabilities/` (not an
-  `allowlist`). If something looks like the old names, it is the old version.
-- **Permissions are explicit.** Each plugin or system feature the window uses has to be granted in
-  a capabilities file, or the call fails at run time.
-- **Keep the app runnable in an ordinary browser.** Everything except Tauri calls works at the
-  shadow-cljs dev URL. Guard Tauri-only calls so the page still loads without them. This is the
-  fastest loop and the one you can screenshot.
-- **The Mac window is WebKit, not Chromium.** Tauri uses the system web view. Check layout and
-  animation in WebKit (Playwright can drive it), not only in Chrome.
-- **JavaScript numbers.** ClojureScript integers are doubles and bit operations are 32-bit. Do not
-  port a 64-bit bitboard design such as the one in clechecs's engine. A vector of 64 cells is
-  plenty for this board.
-- **A search on the main thread freezes the window.** Measure first. If a move takes more than a
-  few tens of milliseconds, run the search in a Web Worker (shadow-cljs can build a worker module).
-- **Do not ship dev output.** A `watch` build leaves a large `cljs-runtime` folder beside the
-  compiled script. Make sure the release build goes to a clean folder, or that `frontendDist`
-  never contains dev files, and check the size of the finished bundle.
-- **First Rust build is slow, and `src-tauri/target/` is large.** Several minutes and gigabytes.
-  Add it to `.gitignore` along with `node_modules/`, `.shadow-cljs/` and compiled script output.
-- **Saved settings.** `localStorage` may be enough inside the web view. Confirm that it persists
-  between launches of the packaged app before relying on it. Otherwise use Tauri's store plugin.
-- **Signing.** Jonathan has a Developer ID and has shipped a signed, notarised app from
-  `../clechecs`. Tauri signs and notarises through environment variables: see its macOS signing
-  guide. Never write credentials into the repository or this file.
-
-## Reference code in the sibling folders
-
-Read these if you have access to `..`:
-
-- `../othello/othello.red`: his 2019 Othello in the Red language. Black against red, running stone
-  counts, a "FORCED PASS" notice, a Computer Move button that plays a random legal move, and
-  Again and Quit. It shows what he built before and the rules as he wrote them. Its compiled
-  binary no longer runs on current macOS, which is part of why this project exists.
-- `../connect4/`: Clojure. Minimax with alpha-beta pruning, the model for a stronger opponent.
-- `../jankwins/`: Connect4 again, in jank. `src/jankwins/ui.jank` is the state-and-events design
-  in its smallest form, with tests.
-- `../clechecs/`: chess in Clojure with cljfx. `src/clechecs/ui/logic.clj` is the fullest example
-  of the pure state-and-effects design. `docs/risk-check.md` is his habit of writing down what was
-  learned the hard way: keep one here too.
-
-## Suggested order of work
-
-1. Agree the rules and scope with him, then write the spec and plan.
-2. Scaffold. Get "hello" showing in a browser and in the Tauri window from the same build.
-3. Rules, with tests, on the JVM and in JavaScript.
-4. A playable board for two people at one machine.
-5. The computer opponent: a random legal move first, as in `othello.red`, then a real search.
-6. Polish: stones that turn over, the pass notice, counts, new game, keyboard shortcuts, menus.
-7. Package: icon, `tauri build`, then signing and notarising.
-8. Optional: he also has a Fedora ThinkPad and Windows under Parallels, and Tauri can target
-   both. Each platform has to be built on that platform.
-
-## Checking the work
-
-- Rules and logic: tests.
-- The interface: load the dev URL in a browser and take screenshots of scripted positions, as the
-  `dev/` tools in jankwins and clechecs do.
-- The native window and the packaged app: you cannot see these directly. Say so plainly and ask
-  Jonathan to check, telling him exactly what to look for.
-
-## Documentation
-
-- Tauri 2: <https://v2.tauri.app>
-- shadow-cljs user guide: <https://shadow-cljs.github.io/docs/UsersGuide.html>
-- Replicant: <https://replicant.fun>
-
-"Othello" is a registered trademark for the game. The app is called Desdemona; if it is ever
-published, check how it may describe itself.
+- **rustup is an x86_64 binary on this Mac.** It needed
+  `rustup default stable-aarch64-apple-darwin --force-non-host`; the toolchain is native arm64 and
+  the "not running natively" warning is harmless.
+- **`~/.clojure/deps.edn` leaks into shadow-cljs.** Its launcher runs `clojure -M:cljs` without
+  `-Srepro`, so figwheel, cljs-devtools and friends join the classpath and the dev page logs
+  `Installing CLJS DevTools`. Harmless and absent from release. The JVM tests use `-Srepro`.
+- **No `shadow-cljs cljs-eval` CLI.** To evaluate inside the running Tauri web view, with
+  `npm run dev` running and no browser tab on port 8280:
+  `npx shadow-cljs clj-eval '(shadow.cljs.devtools.api/cljs-eval :app "<cljs>" {})'`.
+- **`:autorun` loses the exit code** of the node test run, so `:test` has none and `npm test`
+  runs `node out/node-tests.js` itself.
+- **`.gitignore`'s `Icon?`** (for the macOS `Icon\r` file) also matches `src-tauri/icons/`
+  because `core.ignorecase` is true; `!src-tauri/icons/` after it keeps the icons tracked.
+- **Playwright's `page.screenshot` in WebKit ignores `backface-visibility`**, so every stone
+  shows its Light face. `dev/shots.mjs` saves screencast frames instead and `dev/polish.mjs`
+  checks faces with `elementFromPoint`. Do not go back to `page.screenshot` for stones.
+- **The stylesheet uses `color-mix`**, which needs WebKit 16.2, so the bundle's minimum macOS is
+  13.1 (`bundle.macOS.minimumSystemVersion`).
+- **The packaged app's localStorage** is in `~/Library/WebKit/com.jonathanhuston.desdemona/`;
+  see the risk check for reading it with `sqlite3`. It persists, so no store plugin.
+- **Signing without notarising.** `APPLE_SIGNING_IDENTITY` (value from
+  `security find-identity -v -p codesigning`) makes `npm run build` sign with the hardened
+  runtime. Tauri can only notarise from `APPLE_ID`/`APPLE_PASSWORD` or `APPLE_API_*`, not from a
+  stored `notarytool` profile, so none of those may be set: it then skips notarising. Notarise
+  and staple by hand with the `clechecs-notary` profile (README, Releasing). The dmg is made by
+  hand too, because Tauri's dmg step rebuilds the app and would throw the staple away.
+- **Anaconda's `xattr` shadows `/usr/bin/xattr` on this Mac** and has no `-r`. A signed build
+  runs `xattr -cr` on the bundle first and fails with `option -r not recognized`; put
+  `/usr/bin` first for that command: `PATH="/usr/bin:$PATH" APPLE_SIGNING_IDENTITY=... npm run build`.
+  An unsigned build skips that step, so it never showed before signing.
+- **The executable is `Contents/MacOS/Desdemona`** (`mainBinaryName` in `tauri.conf.json`); the
+  Cargo package is still `app` and `tauri build` renames its binary. In `tauri dev` the process
+  has been called `app` (why `menu.cljs` names its About, Hide and Quit items); match processes
+  on `Desdemona.app` or `Desdemona`, not on `app`.
+- **The native window and the packaged app cannot be seen from here.** Check what a program can,
+  then ask Jonathan to look, saying exactly what to look for.
