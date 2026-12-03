@@ -55,19 +55,33 @@
     (swap! search assoc :worker w)
     w))
 
-(defn- think! [{:keys [search-id min-ms] :as request}]
-  (let [w (or (:worker @search) (start-worker!))]
-    (swap! search assoc-in [:pending search-id] {:posted-at (js/Date.now) :min-ms min-ms})
-    (.postMessage w (pr-str (dissoc request :min-ms)))))
+(defn- think!
+  "Post a search. If the worker cannot be made or posted to, the search is
+  reported as failed, on a later tick so that dispatch! is not re-entered in
+  the middle of an effect list."
+  [{:keys [search-id min-ms] :as request}]
+  (try
+    (let [w (or (:worker @search) (start-worker!))]
+      (swap! search assoc-in [:pending search-id] {:posted-at (js/Date.now) :min-ms min-ms})
+      (.postMessage w (pr-str (dissoc request :min-ms))))
+    (catch :default e
+      (js/console.error "Could not start the search:" e)
+      (stop-worker!)
+      (js/setTimeout #(dispatch! {:type :search-failed :search-id search-id}) 0))))
 
 ;; ---------------------------------------------------------------- effects
 
-(defn- run-effect! [[kind & args]]
-  (case kind
-    :think (think! (first args))
-    :cancel-search (stop-worker!)
-    :after (let [[ms event] args] (js/setTimeout #(dispatch! event) ms))
-    :save-prefs nil))
+(defn- run-effect!
+  "Run one effect. A failure is logged and does not stop the effects after it."
+  [[kind & args]]
+  (try
+    (case kind
+      :think (think! (first args))
+      :cancel-search (stop-worker!)
+      :after (let [[ms event] args] (js/setTimeout #(dispatch! event) ms))
+      :save-prefs nil)
+    (catch :default e
+      (js/console.error (str "Effect " kind " failed:") e))))
 
 (defn dispatch!
   "Step the state with `event`, store and render the result, then run its

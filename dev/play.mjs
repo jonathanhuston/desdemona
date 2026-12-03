@@ -14,8 +14,9 @@ function check(ok, what) {
   if (!ok) failures++;
 }
 
-async function open() {
+async function open(initScript) {
   const page = await browser.newPage({ viewport: { width: 720, height: 860 } });
+  if (initScript) await page.addInitScript(initScript);
   const errors = [];
   page.on("console", (m) => {
     if ((m.type() === "error" || m.type() === "warning") && !noise.test(m.text())) errors.push(m.text());
@@ -59,14 +60,19 @@ async function done(name, { page, errors }) {
     await waitForHumanOrEnd(page, 15000);
     const s = await status(page);
     if (over(s)) break;
+    // Timed on the page's clock, from just before the click (so just before
+    // the request is posted) to the reply landing on the board.
+    await page.evaluate(() => (window.__clickedAt = Date.now()));
     await page.locator(".cell.target").first().click();
     moves++;
-    const t0 = Date.now();
     if (/Light is thinking/.test(await status(page))) {
-      // Time from the click to the reply landing on the board.
-      await page.waitForFunction(() => !/thinking/.test(document.querySelector(".status").innerText), null, { timeout: 15000 });
+      const handle = await page.waitForFunction(
+        () => !/thinking/.test(document.querySelector(".status").innerText) && Date.now() - window.__clickedAt,
+        null,
+        { timeout: 15000, polling: 10 },
+      );
       replies++;
-      minReply = Math.min(minReply, Date.now() - t0);
+      minReply = Math.min(minReply, await handle.jsonValue());
     }
     if (/must pass/.test(await status(page))) passes++;
   }
@@ -147,6 +153,34 @@ async function done(name, { page, errors }) {
   check(await page.locator(".controls button", { hasText: "Undo" }).isDisabled(), "Undo disabled again");
   check(await page.locator(".dot").count() === 4, "Dark's 4 dots are back");
   await done("5", ctx);
+}
+
+// 6. A worker that cannot be made: the search is reported as failed.
+{
+  console.log("6. Worker constructor throws");
+  const ctx = await open(() => {
+    window.Worker = function () {
+      throw new Error("no worker for you");
+    };
+  });
+  const { page, errors } = ctx;
+  await page.locator(".cell.target").first().click();
+  await page.waitForFunction(() => !/thinking/.test(document.querySelector(".status").innerText), null, { timeout: 5000 });
+  const s = await status(page);
+  const light = await page.locator(".controls button", { hasText: "Light:" }).innerText();
+  console.log(`  "${s}" | ${light} | ${await counts(page)}`);
+  check(s === "The computer failed to move. Light is now Human.", "status reports the failure");
+  check(light === "Light: Human", "Light is now Human");
+  const before = await counts(page);
+  await page.locator(".cell.target").first().click();
+  const after = await counts(page);
+  console.log(`  Light clicks a target: ${before} → ${after}; "${await status(page)}"`);
+  check(before !== after, "still playable");
+  // The one expected error is main's own log of the failed start.
+  const expected = errors.filter((e) => /Could not start the search/.test(e));
+  check(expected.length === 1, `main logged the failed start once (${expected.length})`);
+  ctx.errors = errors.filter((e) => !/Could not start the search/.test(e));
+  await done("6", ctx);
 }
 
 await browser.close();
