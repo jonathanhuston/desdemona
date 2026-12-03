@@ -30,7 +30,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["app"],
     "category": "BoardGame",
     "copyright": "© 2026 Jonathan Huston",
     "shortDescription": "A board game of dark and light stones",

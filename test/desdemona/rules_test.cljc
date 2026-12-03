@@ -56,3 +56,13 @@
   (let [p (pos ["D......." "" "" "" "" "" "" ".......L"] :dark)]
     (is (r/over? S p))
     (is (= {:dark 1 :light 1} (r/score S p)))))
+
+(deftest the-contract-at-its-edges
+  (is (nil? (r/play S (r/start S) 64)))     ; off the board
+  (is (nil? (r/play S (r/start S) -1)))
+  (is (nil? (r/play S (r/start S) nil)))
+  (let [ended (pos ["D......." "" "" "" "" "" "" ".......L"] :dark)]
+    (is (nil? (r/play S ended :pass))))     ; the game is over
+  (let [full (pos (repeat 8 "DDDDLLLL") :dark)]
+    (is (= [] (r/legal-moves S full)))
+    (is (r/over? S full))))

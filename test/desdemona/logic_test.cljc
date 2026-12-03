@@ -288,6 +288,9 @@
     (is (= [:cancel-search] (first fx)))
     (is (= 1 (count (fx-of fx :cancel-search))))
     (is (= 1 (count (fx-of fx :think))))
+    (let [[[_ request]] (fx-of fx :think)]
+      (is (= (:search-id s) (:search-id request)))
+      (is (= (:pos s) (:pos request))))
     (is (= (inc (:game-id cc)) (:game-id s)))
     (is (= [s []] (l/step s {:type :computer-move :search-id id :move 19}))))
   (testing "with no search running: no :cancel-search"
@@ -332,6 +335,13 @@
       (is (not (l/can-undo? s1)))
       (is (= [s1 []] (l/step s1 undo-ev))))
     (is (= [hh []] (l/step hh undo-ev))))
+  (testing "history holds no human decision: nothing"
+    (let [ch (game {:dark :computer :light :human})
+          [s1] (run ch (reply ch (a-move ch)))]
+      (is (= 1 (count (:history s1))))
+      (is (= :light (get-in s1 [:pos :to-move])))
+      (is (not (l/can-undo? s1)))
+      (is (= [s1 []] (l/step s1 undo-ev)))))
   (testing "across a pass it lands on a position with a real move"
     (let [[s1] (run (at pass-pos hh) (click 2))
           [s2] (run s1 (timer s1))
@@ -343,7 +353,8 @@
       (is (= #{2 18} (l/targets s3)))))
   (testing "after the end"
     (let [[ended] (run (at wipe-pos hh) (click 2))
-          [s] (run ended undo-ev)]
+          [s fx] (run ended undo-ev)]
+      (is (= [] fx))
       (is (= wipe-pos (:pos s)))
       (is (not (l/over? s))))))
 

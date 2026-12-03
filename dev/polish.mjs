@@ -166,6 +166,46 @@ if (!(await ctx1.page.evaluate(() => !!window.desdemona))) {
   await done(ctx);
 }
 
+// 2b. A key that is a command is cancelled (no alert sound in the Mac
+// window); other keys are not; a repeating key does nothing.
+{
+  console.log("2b. preventDefault and key repeat");
+  const ctx = await open();
+  const { page } = ctx;
+  // Capturing on window runs before the page's listener; the flag is read
+  // after the press, once every listener has run.
+  await page.evaluate(() => {
+    window.__keys = [];
+    window.addEventListener("keydown", (e) => window.__keys.push(e), true);
+  });
+  const last = () => page.evaluate(() => {
+    const e = window.__keys.at(-1);
+    return { key: e.key, repeat: e.repeat, prevented: e.defaultPrevented };
+  });
+  await page.keyboard.press("n");
+  const n = await last();
+  check(n.key === "n" && n.prevented === true, `plain n: defaultPrevented ${n.prevented}`);
+  await page.keyboard.press("x");
+  const x = await last();
+  check(x.key === "x" && x.prevented === false, `plain x: defaultPrevented ${x.prevented}`);
+  await page.keyboard.press("Meta+n");
+  const mn = await last();
+  check(mn.prevented === false, `Meta+n: defaultPrevented ${mn.prevented}`);
+  await button(page, "Light:").click(); // Computer → Human
+  await page.locator(".cell.target").first().click();
+  await page.locator(".cell.target").first().click();
+  check((await stoneCount(page)) === 6, "two moves: 6 stones");
+  await page.keyboard.down("u");
+  const first = await last();
+  check(!first.repeat && (await stoneCount(page)) === 5, `u down: one move undone (${await stoneCount(page)} stones)`);
+  await page.keyboard.down("u");
+  const again = await last();
+  check(again.key === "u" && again.repeat === true, `the second keydown has repeat ${again.repeat}`);
+  check((await stoneCount(page)) === 5, `a repeating u undoes nothing more (${await stoneCount(page)} stones)`);
+  await page.keyboard.up("u");
+  await done(ctx);
+}
+
 // 3. Settings survive a reload; the game does not.
 {
   console.log("3. Saved settings");

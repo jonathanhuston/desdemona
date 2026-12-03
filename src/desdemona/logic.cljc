@@ -21,6 +21,10 @@
 (def levels
   {:easy {:max-depth 2} :medium {:max-depth 4} :hard {:budget-ms 1000}})
 
+(def default-rules-id
+  "The rules every game is played by; a variant is selected here."
+  :standard)
+
 (def pass-ms 2000)
 (def move-ms 800)
 
@@ -46,8 +50,8 @@
   "A state from sanitised prefs. Emits nothing: follow it with
   {:type :new-game} to start the turn flow."
   [prefs]
-  {:rules-id :standard
-   :pos (r/start (r/by-id :standard))
+  {:rules-id default-rules-id
+   :pos (r/start (r/by-id default-rules-id))
    :players (:players prefs)
    :level (:level prefs)
    :show-legal? (:show-legal? prefs)
@@ -144,11 +148,12 @@
 
 (defn- replace-position
   "The turn flow, used after every replacement of the position: raise
-  :turn-id, clear :notice, then: game over → nothing; only a pass → the pass
-  notice and its timer; a computer to move → a search; else wait."
+  :turn-id, clear :notice and :thinking?, then: game over → nothing; only a
+  pass → the pass notice and its timer; a computer to move → a search (which
+  sets :thinking? again); else wait."
   [[s fx] pos last-move]
   (let [s (-> s
-              (assoc :pos pos :last-move last-move :notice nil)
+              (assoc :pos pos :last-move last-move :notice nil :thinking? false)
               (update :turn-id inc))
         moves (legal s)]
     (cond
@@ -207,7 +212,7 @@
 (defmethod step :computer-move [s {:keys [search-id move]}]
   (cond
     (not (current-search? s search-id)) [s []]
-    (and (number? move) (some #{move} (legal s))) (play-cell [(assoc s :thinking? false) []] move)
+    (and (number? move) (some #{move} (legal s))) (play-cell [s []] move)
     :else (fail-search s)))
 
 (defmethod step :search-failed [s {:keys [search-id]}]

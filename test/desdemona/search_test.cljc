@@ -71,7 +71,9 @@
         result (best (r/start S) :stop? stop?)]
     (is (>= (:depth result) 1))
     (is (< (:depth result) 64))
-    (is (some #{(:move result)} (r/legal-moves S (r/start S))))))
+    (is (some #{(:move result)} (r/legal-moves S (r/start S))))
+    (is (= (select-keys (best (r/start S) :max-depth (:depth result)) [:move :score])
+           (select-keys result [:move :score])))))
 
 (deftest fixed-depth-is-the-same-everywhere
   (is (= {:move 19 :score 0 :depth 4}
@@ -102,7 +104,16 @@
   (is (= [100 -20 10 5 5 10 -20 100] (subvec s/weights 0 8)))
   (is (= [-20 -50 -2 -2 -2 -2 -50 -20] (subvec s/weights 8 16)))
   (is (= [5 -2 1 0 0 1 -2 5] (subvec s/weights 24 32)))
-  (is (= s/weights (vec (rseq s/weights)))))
+  (is (= s/weights (vec (rseq s/weights))))
+  (is (= [100 -20  10   5   5  10 -20 100
+          -20 -50  -2  -2  -2  -2 -50 -20
+           10  -2   3   1   1   3  -2  10
+            5  -2   1   0   0   1  -2   5
+            5  -2   1   0   0   1  -2   5
+           10  -2   3   1   1   3  -2  10
+          -20 -50  -2  -2  -2  -2 -50 -20
+          100 -20  10   5   5  10 -20 100]
+         s/weights)))
 
 (deftest game-over-gives-nil
   (let [p (pos ["DD......"] :light)]

@@ -1,6 +1,7 @@
 (ns desdemona.main
-  "The only impure part of the page: holds the state, renders it, feeds
-  events to desdemona.logic/step and carries out the effects it returns."
+  "With desdemona.menu, one of the two impure parts of the page: holds the
+  state, renders it, feeds events to desdemona.logic/step and carries out
+  the effects it returns."
   (:require [cljs.reader :as reader]
             [desdemona.logic :as logic]
             [desdemona.menu :as menu]
@@ -142,8 +143,12 @@
   [event]
   (let [[s fx] (logic/step @state event)]
     (reset! state s)
-    (render!)
-    (menu/sync! (logic/menu-state s))
+    ;; A throw in rendering or in the menu must not keep the effects from
+    ;; running: a search not posted would leave the game stuck.
+    (try (render!)
+         (catch :default e (js/console.error "Rendering failed:" e)))
+    (try (menu/sync! (logic/menu-state s))
+         (catch :default e (js/console.error "The menu could not be updated:" e)))
     (run! run-effect! fx)))
 
 (defn load!
@@ -158,9 +163,10 @@
 
 (defn- key-event
   "The event for a plain N, U or L; nil for anything else, for any key with
-  Cmd, Ctrl or Alt (those belong to the menu), and while typing in a field."
+  Cmd, Ctrl or Alt (those belong to the menu), for a key held down and
+  repeating, and while typing in a field."
   [e]
-  (when-not (or (.-metaKey e) (.-ctrlKey e) (.-altKey e)
+  (when-not (or (.-metaKey e) (.-ctrlKey e) (.-altKey e) (.-repeat e)
                 (#{"INPUT" "TEXTAREA" "SELECT"} (some-> (.-target e) .-tagName)))
     (case (some-> (.-key e) .toLowerCase)
       "n" {:type :new-game}
@@ -176,8 +182,13 @@
 (defn- install-keys! []
   (when-not @keys-installed
     (reset! keys-installed true)
+    ;; A key that maps to an event is cancelled, so the Mac window does not
+    ;; treat it as unhandled and beep; every other key keeps its default.
     (.addEventListener js/window "keydown"
-                       #(some-> (key-event %) dispatch!))))
+                       (fn [e]
+                         (when-let [event (key-event e)]
+                           (.preventDefault e)
+                           (dispatch! event))))))
 
 (defn ^:dev/after-load after-load []
   (render!))
@@ -185,5 +196,6 @@
 (defn init []
   (r/set-dispatch! (fn [_ event] (dispatch! event)))
   (install-keys!)
-  (menu/build! #(dispatch! %))
+  (try (menu/build! #(dispatch! %))
+       (catch :default e (js/console.error "The menu could not be built:" e)))
   (dispatch! {:type :new-game}))

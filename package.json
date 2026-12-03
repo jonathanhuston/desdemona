@@ -8,7 +8,7 @@
     "web": "shadow-cljs watch app",
     "dev": "tauri dev",
     "test": "clojure -Srepro -M:test && shadow-cljs compile test && node out/node-tests.js",
-    "build:web": "rm -rf dist && mkdir -p dist && cp public/index.html dist/ && cp -R public/css dist/ && shadow-cljs release app --config-merge '{:output-dir \"dist/js\"}'",
+    "build:web": "rm -rf dist && mkdir -p dist && cp public/index.html dist/ && cp -R public/css dist/ && shadow-cljs release app --config-merge '{:output-dir \"dist/js\"}' && rm -f dist/js/manifest.edn",
     "build": "tauri build --bundles app",
     "shots": "node dev/shots.mjs",
     "play": "node dev/play.mjs"
