@@ -1,4 +1,6 @@
 Icon?
+# Icon? is for the macOS Icon\r file, but core.ignorecase makes it match icons/ too
+!src-tauri/icons/
 .DS_Store
 node_modules/
 .shadow-cljs/

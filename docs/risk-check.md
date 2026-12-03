@@ -108,3 +108,9 @@ App identity checked in the bundle: `CFBundleIdentifier` `com.jonathanhuston.des
   `Quit` is a string. On macOS the first submenu becomes the app menu whatever its text.
 - `app.security.csp` stays `null` as generated.
 - `dist/js/manifest.edn` (2.6 KB) ships in the bundle; harmless.
+
+### Git
+
+- The `.gitignore` line `Icon?` (for the macOS `Icon\r` file) also matched `src-tauri/icons/`
+  because `core.ignorecase` is true here, so the generated icons were silently left out of the
+  first commit and a fresh clone could not `tauri build`. Fixed with `!src-tauri/icons/` after it.

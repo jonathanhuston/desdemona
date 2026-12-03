@@ -3,7 +3,7 @@
 import { webkit } from "playwright";
 
 const url = process.env.URL ?? "http://localhost:8280";
-const out = "docs/screenshots/scaffold.png";
+const out = `docs/screenshots/${process.argv[2] ?? "scaffold.png"}`;
 
 const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 720, height: 860 } });
