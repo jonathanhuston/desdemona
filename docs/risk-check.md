@@ -323,3 +323,61 @@ Worth knowing for next time: the app must be stapled *before* it is copied into 
 image then carries a stapled app, so it opens offline), and `stapler` changes the app in place,
 so a later `npm run build` replaces it with an unstapled one.
 
+## Linux trial: Fedora, 3 December 2026
+
+Jonathan built and installed the app on his ThinkPad (Fedora 45, GNOME) from a fresh clone of
+`origin/main` at `047e05b`, with no change to the code. He worked from a walkthrough written in a
+planning chat, not from this repository, and reported the results in his own words. No command
+output was passed on, so this records what he saw, not logs. Tool versions were not noted.
+
+### What was run
+
+System libraries, from Tauri's prerequisites page for Fedora:
+
+```sh
+sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file \
+  libappindicator-gtk3-devel librsvg2-devel libxdo-devel
+sudo dnf group install "c-development"
+```
+
+Then Rust through rustup, `nodejs`, `npm` and a JDK from `dnf`, the Clojure CLI from its Linux
+installer script, and:
+
+```sh
+git clone https://github.com/jonathanhuston/desdemona.git
+cd desdemona
+npm install
+npm test
+npm run dev
+npx tauri build --bundles rpm
+sudo dnf install src-tauri/target/release/bundle/rpm/*.rpm
+```
+
+### Results
+
+| Check | Result | What Jonathan reported |
+|---|---|---|
+| `npm test` | **Pass** | Confirmed when asked. |
+| Setup through `npm run dev` | **Pass** | "that all looks great". |
+| RPM built and installed | **Pass** | The installed app runs. |
+| Menu | **Pass, with one flaw** | "looked fine, like a regular GNOME app". Hide, Hide Others and Show All are shown greyed out. |
+| Saved settings | **Pass** | The installed app remembers its settings between launches. |
+
+### What this means
+
+- The same source runs on Linux: `isTauri()`, the worker, the menu built from JavaScript and
+  `localStorage` all carried over without change.
+- **`npm run build` is Mac-only.** It passes `--bundles app`, and `bundle.targets` in
+  `tauri.conf.json` is `["app"]`. On Linux the package was made by naming the format on the
+  command line. Expected from reading Tauri's bundler, not observed: `npm run build` on Linux
+  compiles the binary and then skips the `app` format, leaving no package.
+- **The menu is laid out for the Mac.** `menu.cljs` always builds an app menu with Hide, Hide
+  Others and Show All, which mean nothing off the Mac. For a Linux or Windows build worth
+  publishing, build the menu by platform: those three items on macOS only, and About and Quit
+  placed where the platform expects them. Worth doing from the start in any later Tauri app.
+
+### Not checked on Linux
+
+How the flip animation and the colours look under WebKitGTK, the fonts, the plain keys and the
+Ctrl shortcuts, Undo, the About item, a full game against the computer at each level, whether
+the session was Wayland or X11, and the AppImage and deb formats. Windows has not been tried.
