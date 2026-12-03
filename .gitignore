@@ -1,0 +1,14 @@
+Icon?
+.DS_Store
+node_modules/
+.shadow-cljs/
+.cpcache/
+.clj-kondo/
+.lsp/
+public/js/
+dist/
+out/
+src-tauri/target/
+src-tauri/gen/schemas/
+*.zip
+*.dmg
