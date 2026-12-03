@@ -1,61 +1,94 @@
 (ns desdemona.main
-  "Throwaway scaffold page: proves Replicant, the worker, localStorage and
-  (inside Tauri) the menu. Replaced by the real game in a later task."
-  (:require ["@tauri-apps/api/core" :refer [isTauri]]
-            ["@tauri-apps/api/menu" :refer [Menu Submenu MenuItem PredefinedMenuItem]]
+  "The only impure part of the page: holds the state, renders it, feeds
+  events to desdemona.logic/step and carries out the effects it returns."
+  (:require [cljs.reader :as reader]
+            [desdemona.logic :as logic]
+            [desdemona.view :as view]
             [replicant.dom :as r]))
 
-(defonce state (atom {:tauri?   false
-                      :worker   "waiting"
-                      :launches 0
-                      :menu     nil}))
+(defonce ^:private state (atom (logic/init (logic/sanitize-prefs nil))))
 
-(defn view [{:keys [tauri? worker launches menu]}]
-  [:main
-   [:p "hello"]
-   [:p (str "tauri: " (if tauri? "yes" "no"))]
-   [:p (str "worker: " worker)]
-   [:p (str "launches: " launches)]
-   (when menu [:p (str "menu: " menu)])])
+(defonce ^:private search
+  ;; The worker, made on the first :think and dropped on :cancel-search, and
+  ;; the searches posted to it: search-id → {:posted-at ms :min-ms ms :timer id}.
+  (atom {:worker nil :pending {}}))
 
-(defn render! [s]
-  (r/render (js/document.getElementById "app") (view s)))
+(declare dispatch!)
 
-(defn count-launch! []
-  (let [n (inc (or (parse-long (or (js/localStorage.getItem "desdemona.launches") "")) 0))]
-    (js/localStorage.setItem "desdemona.launches" (str n))
-    n))
+(defn- render! []
+  (r/render (js/document.getElementById "app") (view/view @state)))
 
-(defn- worker-said! [reply]
-  ;; Also kept in localStorage so the packaged app's answer can be read from disk.
-  (js/localStorage.setItem "desdemona.worker" reply)
-  (swap! state assoc :worker reply))
+;; ---------------------------------------------------------------- the worker
 
-(defn start-worker! []
+(defn- stop-worker!
+  "Terminate the worker and clear every reply timer still waiting."
+  []
+  (let [{:keys [worker pending]} @search]
+    (some-> worker .terminate)
+    (doseq [{:keys [timer]} (vals pending)]
+      (some-> timer js/clearTimeout))
+    (reset! search {:worker nil :pending {}})))
+
+(defn- deliver-reply!
+  "Hand a reply to logic no sooner than :min-ms after its request was posted;
+  a reply for a search no longer pending is dropped."
+  [{:keys [search-id move]}]
+  (when-let [{:keys [posted-at min-ms]} (get-in @search [:pending search-id])]
+    (let [wait (max 0 (- (+ posted-at min-ms) (js/Date.now)))
+          timer (js/setTimeout
+                 (fn []
+                   (swap! search update :pending dissoc search-id)
+                   (dispatch! {:type :computer-move :search-id search-id :move move}))
+                 wait)]
+      (swap! search assoc-in [:pending search-id :timer] timer))))
+
+(defn- worker-failed! []
+  (let [ids (keys (:pending @search))]
+    (stop-worker!)
+    (doseq [id ids]
+      (dispatch! {:type :search-failed :search-id id}))))
+
+(defn- start-worker! []
   (let [w (js/Worker. "/js/worker.js")]
-    (.addEventListener w "message" #(worker-said! (.-data %)))
-    (.addEventListener w "error" #(worker-said! (str "error " (.-message %))))
-    (.postMessage w "ping")))
+    (.addEventListener w "message" #(deliver-reply! (reader/read-string (.-data %))))
+    (.addEventListener w "error" (fn [e] (.preventDefault e) (worker-failed!)))
+    (swap! search assoc :worker w)
+    w))
 
-(defn build-menu! []
-  (-> (js/Promise.all
-       #js [(PredefinedMenuItem.new #js {:item #js {:About nil}})
-            (PredefinedMenuItem.new #js {:item "Quit"})
-            (MenuItem.new #js {:id          "new-game"
-                               :text        "New Game"
-                               :accelerator "CmdOrCtrl+N"
-                               :action      #(swap! state assoc :menu "new-game")})])
-      (.then (fn [[about quit new-game]]
-               (js/Promise.all
-                #js [(Submenu.new #js {:text "Desdemona" :items #js [about quit]})
-                     (Submenu.new #js {:text "Game" :items #js [new-game]})])))
-      (.then (fn [submenus] (Menu.new #js {:items submenus})))
-      (.then (fn [^js menu] (.setAsAppMenu menu)))
-      (.then #(swap! state assoc :menu "built"))
-      (.catch #(swap! state assoc :menu (str "error " %)))))
+(defn- think! [{:keys [search-id min-ms] :as request}]
+  (let [w (or (:worker @search) (start-worker!))]
+    (swap! search assoc-in [:pending search-id] {:posted-at (js/Date.now) :min-ms min-ms})
+    (.postMessage w (pr-str (dissoc request :min-ms)))))
+
+;; ---------------------------------------------------------------- effects
+
+(defn- run-effect! [[kind & args]]
+  (case kind
+    :think (think! (first args))
+    :cancel-search (stop-worker!)
+    :after (let [[ms event] args] (js/setTimeout #(dispatch! event) ms))
+    :save-prefs nil))
+
+(defn dispatch!
+  "Step the state with `event`, store and render the result, then run its
+  effects in order. Effects that dispatch again do so later (a timer or a
+  worker reply), each from the state stored by then."
+  [event]
+  (let [[s fx] (logic/step @state event)]
+    (reset! state s)
+    (render!)
+    (run! run-effect! fx)))
+
+(defn load!
+  "Merge `m` over the state and render it, running no effects. For dev
+  tools and screenshots."
+  [m]
+  (swap! state merge m)
+  (render!))
+
+(defn ^:dev/after-load after-load []
+  (render!))
 
 (defn init []
-  (add-watch state ::render (fn [_ _ _ s] (render! s)))
-  (swap! state assoc :tauri? (isTauri) :launches (count-launch!))
-  (start-worker!)
-  (when (isTauri) (build-menu!)))
+  (r/set-dispatch! (fn [_ event] (dispatch! event)))
+  (dispatch! {:type :new-game}))

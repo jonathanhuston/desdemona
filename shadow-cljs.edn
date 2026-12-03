@@ -4,6 +4,7 @@
  {:app  {:target     :browser
          :output-dir "public/js"
          :asset-path "/js"
+         :devtools   {:preloads [desdemona.dev]}
          :modules    {:shared {:entries []}
                       :main   {:init-fn desdemona.main/init   :depends-on #{:shared}}
                       :worker {:init-fn desdemona.worker/init :depends-on #{:shared} :web-worker true}}}
