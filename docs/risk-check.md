@@ -312,7 +312,11 @@ stored keychain profile `clechecs-notary`; nothing secret was typed or written a
 | The app inside the image | **Pass** | Mounted read-only: `Desdemona.app` and `Applications -> /Applications`; `spctl -a -vv` on the app inside → `accepted`, `Notarized Developer ID`; `stapler validate` and `codesign --verify --deep --strict` pass |
 
 The image is `release/Desdemona-0.1.0.dmg` (3.4 MB, arm64, macOS 13.1 or later), kept out of git by
-the `*.dmg` ignore rule. It has not been published anywhere. Not checked: opening it on a second
+the ignore rules. It was published on 3 December 2026, on Jonathan's go-ahead, as the GitHub
+release `v0.1.0` (<https://github.com/jonathanhuston/desdemona/releases/tag/v0.1.0>); the file
+downloaded back from the public link has the same SHA-256 as the local one
+(`06be2a1b…496cf`). The tag is on `31f479f`, which differs from the built commit only in
+documents, the licence and config. Not checked: opening it on a second
 Mac, which is the only way to see the first-launch Gatekeeper dialog a downloader would get.
 
 Worth knowing for next time: the app must be stapled *before* it is copied into the image (the
