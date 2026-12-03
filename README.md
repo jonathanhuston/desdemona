@@ -107,7 +107,7 @@ xcrun stapler staple Desdemona.dmg
 spctl -a -t open --context context:primary-signature -v Desdemona.dmg
 ```
 
-The dmg is made by hand because Tauri's own dmg step builds the app again and would lose the staple.
+The dmg is made by hand because Tauri's own dmg step builds the app again and would lose the staple. Version 0.1.0 was released this way on 3 December 2026; the results are in `docs/risk-check.md`, and the image is kept in `release/`, outside git.
 
 ## Things worth knowing before changing it
 

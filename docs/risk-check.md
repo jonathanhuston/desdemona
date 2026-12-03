@@ -247,9 +247,13 @@ Date: 2026-12-03, same machine, same identity and command, after the final revie
 | Launch | **Pass by program; not yet checked by eye** | `open`; after 5 s `pgrep` found `.../Desdemona.app/Contents/MacOS/Desdemona`; `osascript -e 'quit app "Desdemona"'` left no process. |
 | "Othello" | **Pass** | `grep -ril othello` over the `.app` and `dist/`; `git grep -n -i othello -- src public src-tauri package.json`: nothing. |
 
-## Still to be checked by eye
+## Checked by eye
 
-Nothing here has been seen by a person yet.
+**Jonathan went through this list in the signed app on 3 December 2026: "everything looks good,
+checklist complete."** It is kept as the list to repeat after any change to the window, the menu,
+the animation or the packaging. One thing was left as it is: a key held down (N, U, L) repeats
+without being cancelled, so it may make the alert sound while held; the fix is one line in
+`main/key-event` if it ever annoys.
 
 **Answered by Jonathan on 3 December 2026** (the questions that stood here): Dark's text is now a
 lighter shade of its stone (`--dark-text`, `#a26844`, about 4.6:1 on black where the stone colour
@@ -286,9 +290,32 @@ In this order:
    Computer v Computer game on Hard, left running for a minute with the window minimised or
    hidden: when it is shown again, no "The computer failed to move" (the 6 s watchdog is a timer
    on the page racing a worker the system may throttle; it could not be tested from here).
-7. **After notarising and the dmg** (README, Releasing; not done yet): `spctl` accepts both; the
+7. **After notarising and the dmg** (README, Releasing; done on 3 December 2026, see "Released" below): `spctl` accepts both; the
    dmg opens by double-click and shows Desdemona beside an Applications link; the app copied
    from it opens with no Gatekeeper warning and plays a full game.
 
 The earlier lists ("For Jonathan to check by eye" under Task 1 and Task 6) are folded into this
 one; Task 1's `hello` page no longer exists.
+
+## Released: 0.1.0, 3 December 2026 (Task 7, Steps 3 to 5)
+
+Done by hand with the commands in the README's Releasing section, on Jonathan's go-ahead, from
+commit `6ba7f5a` (the signed build of 02:02 that he had checked). The notary credentials were the
+stored keychain profile `clechecs-notary`; nothing secret was typed or written anywhere.
+
+| Step | Result | How it was checked |
+|---|---|---|
+| Notarise the app | **Accepted** | `ditto -c -k --keepParent Desdemona.app Desdemona.zip` (3.0 MB), `xcrun notarytool submit ... --wait` → `status: Accepted` in under a minute |
+| Staple the app | **Pass** | `xcrun stapler staple` → "The staple and validate action worked!"; `spctl -a -vv Desdemona.app` → `accepted`, `source=Notarized Developer ID` (it was `rejected`, `Unnotarized Developer ID` before) |
+| Disk image | **Pass** | Stapled app copied with `ditto` beside a link to `/Applications`; `hdiutil create -volname Desdemona ... -format UDZO`; `codesign --sign <identity> --timestamp`; `codesign --verify -v` → valid |
+| Notarise and staple the image | **Accepted** | `notarytool submit` → `status: Accepted`; `stapler staple` and `stapler validate` worked; `spctl -a -t open --context context:primary-signature -vv` → `accepted`, `source=Notarized Developer ID` |
+| The app inside the image | **Pass** | Mounted read-only: `Desdemona.app` and `Applications -> /Applications`; `spctl -a -vv` on the app inside → `accepted`, `Notarized Developer ID`; `stapler validate` and `codesign --verify --deep --strict` pass |
+
+The image is `release/Desdemona-0.1.0.dmg` (3.4 MB, arm64, macOS 13.1 or later), kept out of git by
+the `*.dmg` ignore rule. It has not been published anywhere. Not checked: opening it on a second
+Mac, which is the only way to see the first-launch Gatekeeper dialog a downloader would get.
+
+Worth knowing for next time: the app must be stapled *before* it is copied into the image (the
+image then carries a stapled app, so it opens offline), and `stapler` changes the app in place,
+so a later `npm run build` replaces it with an unstapled one.
+
